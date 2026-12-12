@@ -1,5 +1,13 @@
 # E-rate Form 470 / 471 Lookup Tool — release notes
 
+## v1.0.9 — Smarter California district search
+
+- Find districts by initials, common abbreviations or reordered keywords in the local directory. Try SDUSD, San Diego USD or Diego San Unified for BEN 143662.
+- Check the official name and BEN before selecting a district. Shared initials can return multiple matches. Narrow SUHSD to Sweetwater UHSD, for example. Search ranks matches before showing up to 15 results.
+- Search records with missing city or state information and use HSD for high school district. Nationwide searches and CLI filters are unchanged.
+
+Windows, macOS and Linux packages are unsigned. The macOS app is not notarized. The Android preview uses a generated debug signing key. Export saved data before uninstalling a previous preview if the signatures differ.
+
 ## v1.0.8 — Category Two budget labels and live check reporting
 
 - Keep the published USAC Category Two budget status separate from Form 470 search results in the Windows, macOS, Linux, and Android apps. A Preliminary budget is no longer labeled Forecast when no certified Form 470 is found. A missing Form 470 result does not establish the budget status; local name autocomplete is unchanged.
