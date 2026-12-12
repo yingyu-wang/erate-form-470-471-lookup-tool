@@ -104,7 +104,9 @@ dotnet run --project Cli/ERateLookup.Cli.csproj -- --form 470 --ben 129370 --fy 
 
 Version 1.0.7 records published FRN status, reported committed amount, FCDL date, revised FCDL date, and disbursement changes on a saved BEN portfolio, and stores Form 470 revision history in the Windows, macOS, Linux, and Android apps. The difference between stored Form 470 copies is computed in the app. It is not a USAC revision log. `CommittedAmount` is `funding_commitment_request` when the published status is Funded, and blank otherwise. That reported value is not a confirmed commitment letter. Q8 is pending.
 
-The San Diego Unified School District RFP calls the applicant "San Diego Unified." In the bundled California directory, USAC publishes that district as **San Diego City Unif Sch Dist**, BEN **143662**. Name search matches the published name. It does not translate an RFP title into a BEN.
+The San Diego Unified School District RFP calls the applicant "San Diego Unified." In the bundled California directory, USAC publishes that district as **San Diego City Unif Sch Dist**, BEN **143662**. The local California directory accepts `SDUSD`, `San Diego USD`, `San Diego Unified School District`, or reordered keywords such as `Diego San Unified`. It shows the published name and BEN for confirmation.
+
+Initials can match multiple districts. For example, `SUHSD` can mean Sweetwater or Salinas. Narrow the search to `Sweetwater UHSD` and check the BEN before selecting a result. Results are capped at 15. Numeric BEN lookup, nationwide live searches and CLI name filters are unchanged. This feature matches directory names, not arbitrary RFP text.
 
 | Exit code | Meaning |
 | --- | --- |
