@@ -22,7 +22,7 @@ Open the [latest release](https://github.com/yingyu-wang/erate-form-470-471-look
 | `ERateLookup-v<VERSION>-linux-arm64.tar.gz` | Linux ARM64 desktop | .NET bundled; native Linux libraries required |
 | `ERateLookup-v<VERSION>-android-preview.zip` | Android APK plus installation guide and notices | Extract the APK first |
 
-Get the matching runtime from [Microsoft's .NET 10 download page](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). Windows requires the **Desktop Runtime**. macOS requires the standard **.NET Runtime**. The SDK is needed only for development and builds. Desktop runtime files are not bundled in the Windows/macOS downloads. The Android APK and both Linux archives include their runtime.
+Get the matching runtime from [Microsoft's .NET 10 download page](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). The Windows desktop app requires the **Desktop Runtime**. macOS requires the standard **.NET Runtime**. The SDK is needed only for development and builds. Desktop runtime files are not bundled in the Windows/macOS downloads. The Android APK and all Linux archives include their runtime.
 
 Extract the ZIP, then run `ERateLookup.exe` on Windows or `ERateLookup.app` on macOS. Keep the Mac .app bundle intact. Mac builds target macOS 14 or later and are unsigned, non-notarized previews. For a blocked app you trust, use the per-app **Open Anyway** option in macOS Privacy & Security.
 
@@ -74,7 +74,7 @@ See the [portfolio user guide](docs/PORTFOLIO_GUIDE.md).
 
 These features were merged in [implementation PR #8](https://github.com/yingyu-wang/erate-form-470-471-lookup-tool/pull/8).
 For historical builds, see [the v1.0.2 release page](https://github.com/yingyu-wang/erate-form-470-471-lookup-tool/releases/tag/v1.0.2).
-The release workflow builds and attaches all seven packages plus `SHA256SUMS.txt`; downloads appear after successful packaging.
+The v1.0.2 release included seven packages and `SHA256SUMS.txt`.
 CI passed for the merged implementation across Windows/macOS x64 and ARM64, Linux x64 and ARM64, and Android.
 Hands-on desktop and physical-device testing remains outstanding.
 
@@ -89,6 +89,8 @@ Try CENIC, **BEN 225495**, **Form 470**, **FY2027**. A previous live verificatio
 ## Command line
 
 `ERateLookup.Cli` checks published Form 470 and Form 471 rows from a terminal on Windows, macOS, and Linux. It calls the same read-only USAC lookup as the desktop apps. It does not create, change, certify, or submit a filing. Flags, samples, output formats, exit codes, and build steps are in the [command-line guide](docs/CLI.md). The [latest release](https://github.com/yingyu-wang/erate-form-470-471-lookup-tool/releases/latest) provides separate `ERateLookup-Cli` downloads for Windows, macOS, and Linux.
+
+For downloaded packages, follow [Install and run](docs/CLI.md#install-and-run). The examples below run from a source checkout with the .NET 10 SDK.
 
 ```sh
 dotnet run --project Cli/ERateLookup.Cli.csproj -- --form 470 --ben 143662 --fy 2027
@@ -165,7 +167,7 @@ For cloud builds, run the **Android preview APK** workflow in GitHub Actions and
 
 Tag only after the latest nightly USAC check says `passed` or `passed after retry`.
 
-The workflow builds on pushes and pull requests to `main`. Pushing a `v*` tag builds Windows, macOS, and Linux x64/ARM64 packages plus the Android preview, runs the shared/security checks, and attaches the Windows/macOS ZIPs, Linux tar.gz archives, Android package ZIP, and aggregate `SHA256SUMS.txt` to a GitHub Release.
+The workflow builds on pushes and pull requests to `main`. Pushing a `v*` tag runs the release checks and publishes 13 archives plus `SHA256SUMS.txt`. Windows, macOS, and Linux each have x64 and ARM64 builds for both the desktop app and CLI. The Android preview ZIP contains the APK.
 
 Tagged release runs use one repository-wide build slot, so a second release waits
 until the active release run finishes. The platform jobs within one release still
@@ -177,12 +179,9 @@ rerunning an older tag uses that tag's older workflow. Use the current recovery
 publisher when updating an older release.
 
 ```sh
-git add .
-git commit -m "Describe the change"
-git push origin main
-# Choose an unused version for the next release:
-git tag v1.0.3
-git push origin v1.0.3
+# Set NEXT_TAG to an unused v-prefixed version matching the release commit.
+# Run from the reviewed release commit after the release checks pass.
+git tag "${NEXT_TAG:?Set NEXT_TAG first}" && git push origin "refs/tags/$NEXT_TAG"
 ```
 
 To rebuild an existing version from updated source, run **Windows build and
@@ -198,9 +197,9 @@ the environment and required reviewers before the first rebuild; see
 artifacts without changing a release. Nightly live USAC checks run separately
 and do not publish.
 
-The historical **Publish Linux to v1.0.1** workflow added Linux packages to v1.0.1. Starting with v1.0.2, tagged release automation builds all seven packages from the same tagged source.
+The historical **Publish Linux to v1.0.1** workflow added Linux packages to v1.0.1. The v1.0.2 workflow built all seven packages from the same tag.
 
-Keep executables, package archives, caches, and user settings out of the source repository; `.gitignore` excludes them. Compiled files belong in Releases. Each package includes instructions, the MIT license, and third-party notices.
+Keep executables, package archives, caches, and user settings out of the source repository; `.gitignore` excludes them. Compiled files belong in Releases. See the platform guides below for installation instructions.
 
 ## Project layout
 

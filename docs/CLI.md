@@ -137,16 +137,15 @@ files, and v1.0.4 is rebuilt to include them.
 
 Download the matching `ERateLookup-Cli-v<VERSION>-<platform>` archive from the [latest release](https://github.com/yingyu-wang/erate-form-470-471-lookup-tool/releases/latest). Replace `<VERSION>` with the version shown on that release page (without the leading `v`). The archive is a `.zip` on Windows and macOS or a `.tar.gz` on Linux. Choose the package matching your operating system and CPU architecture. There is no Android command-line package.
 
-The program is framework-dependent. It needs the .NET 10 runtime
-(`Microsoft.NETCore.App`), not the Windows Desktop Runtime the GUI uses. Keep
-every file from the CLI download together: the host, `ERateLookup.Cli.dll`,
-the runtime config, `Core.dll`, and the SQLite files under `runtimes/`.
+Extract the archive and open a terminal in the folder containing the executable. Run the help command before your first lookup.
 
-| System | Host in the release asset |
-| --- | --- |
-| Windows | `ERateLookup.Cli.exe` |
-| macOS | `ERateLookup.Cli` |
-| Linux | `ERateLookup.Cli` |
+| Platform suffix | Runtime and files | Check the installation |
+| --- | --- | --- |
+| `win-x64.zip` or `win-arm64.zip` | Install the matching .NET 10 Runtime. The Windows CLI ships as a single executable. | `.\ERateLookup.Cli.exe --help` |
+| `macos-arm64.zip` or `macos-x64.zip` | Install the matching .NET 10 Runtime. Keep the extracted files together. | `./ERateLookup.Cli --help` |
+| `linux-x64.tar.gz` or `linux-arm64.tar.gz` | The runtime is bundled. Keep the extracted files together. | `./ERateLookup.Cli --help` |
+
+For Windows and macOS, choose **.NET Runtime** on [Microsoft’s .NET 10 download page](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). Match the architecture to the archive you downloaded.
 
 ### Build from source
 
