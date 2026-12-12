@@ -1,6 +1,6 @@
 # E-rate Form 470 / 471 Lookup — C# / .NET Windows desktop
 
-Native **C# Windows Forms** application targeting **.NET 10 LTS**. This smaller portable build requires the **.NET 10 Desktop Runtime for Windows x64** installed separately. No Python, web server, EPC login, or separate database server are required. Search by BEN or customer name, select a funding year (default **2027**), and choose Form 470 or Form 471 and check whether certified applications are published.
+Native **C# Windows Forms** application targeting **.NET 10 LTS**. Install the **.NET 10 Desktop Runtime** matching the Windows package you download. No Python, web server, EPC login, or separate database server are required. Search by BEN or customer name, select a funding year (default **2027**), and choose Form 470 or Form 471 and check whether certified applications are published.
 
 ## GitHub and development
 
@@ -8,16 +8,15 @@ Open `ERateLookup.sln` for the full solution. See [GITHUB_SETUP.md](../GITHUB_SE
 
 ## End-user requirements and setup
 
-1. Install the **.NET 10 Desktop Runtime — Windows x64** from Microsoft's official download page:
-   **https://dotnet.microsoft.com/en-us/download/dotnet/10.0**
-2. On that page, scroll to **Run apps – Runtime**, locate **.NET Desktop Runtime**, and choose the **Windows x64 installer**. Install the latest stable 10.0.x patch. The Desktop Runtime includes the base .NET runtime; one installer is sufficient.
-3. Extract this ZIP to a folder.
+1. Check **Settings → System → About → System type**. From the [latest release](https://github.com/yingyu-wang/erate-form-470-471-lookup-tool/releases/latest), choose the desktop ZIP beginning with `ERateLookup-v` and ending in `-win-x64.zip` for x64 or `-win-arm64.zip` for ARM64. See the [Windows ARM64 guide](WINDOWS_ARM64.md) for ARM devices.
+2. Install the latest 10.0.x [**.NET Desktop Runtime**](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) for the same architecture as the ZIP. This includes the base runtime.
+3. Extract the ZIP to a folder.
 4. Double-click **ERateLookup.exe**. There is no installer for the app itself; it is a portable, framework-dependent executable. The runtime is a one-time prerequisite on each PC.
 5. Choose **Form 470** or **Form 471**. Leave funding year at **2027**, or choose another year. Type at least two letters for local California suggestions, or enter an exact filing BEN.
 
 Use the **Desktop Runtime**, which includes Windows Forms support. The base .NET Runtime or ASP.NET Core Runtime alone does not supply the desktop framework. The SDK is only needed to build or edit the project, and the older .NET Framework 4.x does not satisfy this prerequisite.
 
-This executable targets **Windows x64**. Internet access is required for live USAC queries and directory updates. Fresh cached results and local name suggestions work offline. SQLite and California seed data remain bundled. Cached data is stored under the Windows user profile, so moving the EXE does not move its cache.
+Internet access is required for live USAC queries and directory updates. Fresh cached results and local name suggestions work offline. SQLite and California seed data remain bundled. Cached data is stored under the Windows user profile, so moving the EXE does not move its cache.
 
 If the runtime is missing, the .NET application host prompts you to install it. Use the official Desktop Runtime page above. You can check installed frameworks in a Command Prompt:
 
@@ -25,7 +24,7 @@ If the runtime is missing, the .NET application host prompts you to install it. 
 dotnet --list-runtimes
 ```
 
-Look for **Microsoft.WindowsDesktop.App 10.0.x** with x64 installation. A newer major version alone is not the configured prerequisite. The EXE is unsigned. Windows GUI launch has not been tested in this Linux build environment.
+Look for **Microsoft.WindowsDesktop.App 10.0.x** for the architecture of your download. A newer major version alone is not the configured prerequisite. The EXE is unsigned. Windows GUI launch has not been tested in this Linux build environment.
 
 ## Run from source on Windows
 
@@ -53,7 +52,7 @@ dotnet run --project Desktop/ERateLookup.csproj
 dotnet publish Desktop/ERateLookup.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishTrimmed=false -o publish/win-x64-framework
 ```
 
-For Windows ARM64, rebuild using `win-arm64` and use the matching ARM64 Desktop Runtime. Only the x64 executable is included in this package.
+To build for Windows ARM64, run `Publish-Windows-ARM64.bat` and use the ARM64 Desktop Runtime.
 
 ## Behavior and cache
 
