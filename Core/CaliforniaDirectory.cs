@@ -92,7 +92,8 @@ public sealed class CaliforniaDirectory
     public List<Entity> Search(string text)
     {
         var query = text.Trim().ToUpperInvariant();
-        if (query.Length == 0) return [];
+        if (query.Length == 0)
+            return [];
         var numeric = query.All(char.IsAsciiDigit);
         var words = DistrictWords(query);
         var initials = string.Concat(words);
@@ -102,10 +103,12 @@ public sealed class CaliforniaDirectory
             {
                 "USD" => ["UNIFIED", "SCHOOL", "DISTRICT"],
                 "ESD" => ["ELEMENTARY", "SCHOOL", "DISTRICT"],
+                "HSD" => ["HIGH", "SCHOOL", "DISTRICT"],
                 "UHSD" => ["UNION", "HIGH", "SCHOOL", "DISTRICT"],
                 _ => []
             };
-            if (suffix.Length > 0) words = [.. words[..^1], .. suffix];
+            if (suffix.Length > 0)
+                words = [.. words[..^1], .. suffix];
         }
         var ranked = new List<(int Rank, Entity Entity)>();
         using var db = Open();
@@ -128,16 +131,21 @@ public sealed class CaliforniaDirectory
         while (r.Read())
         {
             var name = r.GetString(1);
-            var type = r.GetString(4);
+            var type = r.IsDBNull(4) ? "" : r.GetString(4);
             int rank;
-            if (numeric || name.Equals(query, StringComparison.OrdinalIgnoreCase)) rank = 0;
+            if (numeric || name.Equals(query, StringComparison.OrdinalIgnoreCase))
+                rank = 0;
             else if (type == "School District")
             {
                 rank = DistrictRank(name.ToUpperInvariant(), query, words, initials);
-                if (rank < 0) continue;
+                if (rank < 0)
+                    continue;
             }
-            else rank = type == "Library System" ? 5 : 6;
-            ranked.Add((rank, new Entity(r.GetString(0), $"{name} [{type}]", r.GetString(2), r.GetString(3))));
+            else
+                rank = type == "Library System" ? 5 : 6;
+            var city = r.IsDBNull(2) ? "" : r.GetString(2);
+            var state = r.IsDBNull(3) ? "" : r.GetString(3);
+            ranked.Add((rank, new Entity(r.GetString(0), $"{name} [{type}]", city, state)));
         }
         return ranked.OrderBy(x => x.Rank)
             .ThenBy(x => x.Entity.Name, StringComparer.OrdinalIgnoreCase)
@@ -147,7 +155,7 @@ public sealed class CaliforniaDirectory
 
     private static string[] DistrictWords(string upper)
     {
-        var words = upper.Split(new char[] {' ', '.', '-', ',', '/', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+        var words = upper.Split(new char[] { ' ', '.', '-', ',', '/', '\t' }, StringSplitOptions.RemoveEmptyEntries);
         for (var i = 0; i < words.Length; i++)
         {
             words[i] = words[i] switch
@@ -166,24 +174,30 @@ public sealed class CaliforniaDirectory
     private static int DistrictRank(string name, string query, string[] words, string initials)
     {
         var tokens = DistrictWords(name);
-        if (tokens.SequenceEqual(words)) return 1;
+        if (tokens.SequenceEqual(words))
+            return 1;
         if (initials.Length >= 3 && tokens.Length == initials.Length &&
-            tokens.Select(t => t[0]).SequenceEqual(initials)) return 2;
+            tokens.Select(t => t[0]).SequenceEqual(initials))
+            return 2;
 
         // The public-facing San Diego Unified name omits "City". Keep both forms.
         if (tokens is [.., "CITY", "UNIFIED", "SCHOOL", "DISTRICT"])
         {
             var shortened = tokens.Where((_, i) => i != tokens.Length - 4).ToArray();
             if ((words.Length >= 2 && shortened.Take(words.Length).SequenceEqual(words)) ||
-                (initials.Length >= 3 && shortened.Select(t => t[0]).SequenceEqual(initials))) return 2;
+                (initials.Length >= 3 && shortened.Select(t => t[0]).SequenceEqual(initials)))
+                return 2;
         }
-        if (name.Contains(query, StringComparison.Ordinal)) return 3;
+        if (name.Contains(query, StringComparison.Ordinal))
+            return 3;
         // Require distinct whole words so "Diego" cannot match "Dieguito".
-        if (words.Length == 0 || words.Length > tokens.Length) return -1;
+        if (words.Length == 0 || words.Length > tokens.Length)
+            return -1;
         foreach (var word in words)
         {
             var index = Array.IndexOf(tokens, word);
-            if (index < 0) return -1;
+            if (index < 0)
+                return -1;
             tokens[index] = "";
         }
         return 4;
