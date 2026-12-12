@@ -1,4 +1,5 @@
 using ERateLookup.Core;
+using Microsoft.Data.Sqlite;
 using Xunit;
 
 namespace ERateLookup.Tests;
@@ -17,6 +18,8 @@ public sealed class DistrictSearchTests : IDisposable
             District("143636", "San Dieguito Un High Sch Dist"),
             District("143618", "Chula Vista Elem School Dist"),
             District("143619", "Sweetwater Un High Sch Dist"),
+            District("143696", "Central Union High School Dist"),
+            new DirectoryRow { Number = "501", Name = "County Library", State = "CA", Type = "Library System" },
             new DirectoryRow { Number = "500", Name = "100%_Library", State = "CA", Type = "Library System" }
         ], [], DateTimeOffset.UtcNow);
     }
@@ -37,10 +40,41 @@ public sealed class DistrictSearchTests : IDisposable
     [InlineData("Sweetwater UHSD", "143619")]
     [InlineData("SUHSD", "143619")]
     [InlineData("143662", "143662")]
-    [InlineData("%_", "500")]
+    [InlineData("Central HSD", "143696")]
     public void ReturnsPublishedBen(string query, string ben)
     {
         Assert.Equal(ben, Assert.Single(directory.Search(query)).Ben);
+    }
+
+    [Fact]
+    public void WildcardCharactersMatchOnlyLiteralText()
+    {
+        var matches = directory.Search("%_");
+        Assert.DoesNotContain(matches, e => e.Ben == "501");
+        Assert.Equal("500", Assert.Single(matches).Ben);
+    }
+
+    [Theory]
+    [InlineData("SDUSD")]
+    [InlineData("143662")]
+    public void MissingCachedLocationKeepsTheDistrictSearchable(string query)
+    {
+        var connection = new SqliteConnectionStringBuilder
+        {
+            DataSource = Path.Combine(folder, "cache.sqlite3"),
+            Pooling = false
+        };
+        using (var db = new SqliteConnection(connection.ToString()))
+        {
+            db.Open();
+            using var command = db.CreateCommand();
+            command.CommandText = "UPDATE entities SET city=NULL, state=NULL WHERE number='143662'";
+            Assert.Equal(1, command.ExecuteNonQuery());
+        }
+        var match = Assert.Single(directory.Search(query));
+        Assert.Equal("143662", match.Ben);
+        Assert.Equal("", match.City);
+        Assert.Equal("", match.State);
     }
 
     [Fact]
