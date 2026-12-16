@@ -70,6 +70,27 @@ file, 500 distinct BENs per list, 50 columns, and 10,000 CSV records. Names may
 contain 200 printable characters; tags may contain 300. Imports do not look up
 districts until you choose a refresh action.
 
+## Opportunity dashboard
+
+1. Open **Saved BENs / Watchlists**, choose a list with at least one BEN, and enter a single funding year.
+2. To update the saved data, choose **Form 470** or **Both forms** and **Refresh watchlist**. This also checks funding requests. Skip this step to work offline.
+3. Choose **Opportunity dashboard**. Select a card on desktop or a metric from the Android menu. **USAC source** opens the corresponding public dataset records in a browser and requires a connection.
+
+The dashboard reads the entire selected list for that year, independent of the current results, form selector, filters and checkboxes. It does not refresh data, acknowledge changes or modify selections. Close and reopen it after a refresh. Coverage counts BENs with saved snapshots, including successful empty lookups. Saved results may predate a failed or canceled attempt. Check observation times before acting. Missing coverage leaves gaps in the counts.
+
+| Metric | What appears |
+| --- | --- |
+| All Form 470s | Saved certified applications with upcoming allowable contract dates first. Unknown dates sort last. |
+| Certified · 7 days | Certification dates from six days ago through today, even on the first refresh. |
+| RFP changes | Applications with unread changes to RFP documents, attachment count or RFP indicator. Multiple changes count once per application. Use **Form 470 revisions** in the watchlist for details. |
+| Contract · 30 days | Allowable contract dates from today through 29 days ahead. Check the actual bid deadline in the RFP and any amendments. |
+| Newly funded | Currently funded FRNs with an unread transition to Funded or an unread new FRN. An initial baseline alone creates no alert. Check the funding decision letter. |
+| Confirmed C2 | Sum of reported available pre-discount balances for confirmed California budgets, once per BEN for the applicable cycle. All watched BENs appear in the detail list. Forecasts, preliminary amounts and missing balances do not enter the total. Without any confirmed balances the total is unknown. |
+
+Date ranges use the device's local calendar day. **Mark changes read** in the watchlist clears the corresponding unread events on the next dashboard open.
+
+Search matches a case-insensitive substring in the selected metric across pages. Try a BEN, name, watchlist tag, ID, service or manufacturer. Manufacturer names come from matching saved Form 470 versions when available. Search does not inspect PDFs. The optional minimum accepts dollars such as `25000.50` and excludes BENs without confirmed balances. Both filters apply to the detail rows. The cards retain the full watchlist totals.
+
 ## Refresh and compare
 
 Enter one to five comma-separated funding years, choose Form 470, Form 471, or

@@ -2,7 +2,7 @@ using ERateLookup.Core;
 
 namespace ERateLookup.Desktop;
 
-public sealed class PortfolioForm : Form
+public sealed partial class PortfolioForm : Form
 {
     readonly PortfolioSession session;
     readonly CaliforniaDirectory directory;
@@ -32,7 +32,7 @@ public sealed class PortfolioForm : Form
         Button Action(string title, Func<Task> action, bool gate = true) { var b = new Button { Text = title, AutoSize = true }; b.Click += async (_, _) => { if (gate) await Run(action); else await action(); }; if (gate) gated.Add(b); return b; }
         Task Do(Action action) { action(); return Task.CompletedTask; }
         layout.Controls.Add(Row(lists, listName,
-            Action("New list", () => Do(() => { var list = session.Store.CreateList(listName.Text); ReloadLists(list.Id); })),
+            Action(OpportunityDashboard.Title, ShowDashboardAsync), Action("New list", () => Do(() => { var list = session.Store.CreateList(listName.Text); ReloadLists(list.Id); })),
             Action("Rename list", () => Do(() => { session.Store.RenameList(RequireList(), listName.Text); ReloadLists(ListId); })),
             Action("Delete list", () => Do(() => { if (MessageBox.Show(this, "Delete this watchlist? Saved filing history is retained.", "Delete list", MessageBoxButtons.YesNo) == DialogResult.Yes) { session.Store.DeleteList(RequireList()); ReloadLists(); } }))), 0, 0);
         layout.Controls.Add(Row(entries, ben, name, tags,
