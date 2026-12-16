@@ -86,6 +86,21 @@ The [implementation plan](docs/V1_0_2_PLAN.md), [technical design](docs/V1_0_2_D
 
 Try CENIC, **BEN 225495**, **Form 470**, **FY2027**. A previous live verification returned four applications. Select two and check that CSV, Excel, and JSON contain only those selected filings. Live counts may change as USAC publishes data.
 
+## California district search
+
+The San Diego Unified School District RFP calls the applicant “San Diego Unified.” In the local California directory, USAC lists it as **San Diego City Unif Sch Dist** (BEN **143662**). Try any of these searches in the app.
+
+| Search by | Example |
+| --- | --- |
+| Initials | `SDUSD` |
+| Abbreviated name | `San Diego USD` |
+| Full name | `San Diego Unified School District` |
+| Reordered keywords | `Diego San Unified` |
+
+**Check the BEN before selecting a result.** For example, `SUHSD` can match Sweetwater or Salinas. Type `Sweetwater UHSD` to narrow the list of up to 15 suggestions.
+
+These shortcuts apply only to local California directory names. They don’t search RFP text or change numeric BEN lookups, nationwide live searches, or CLI name filters.
+
 ## Command line
 
 `ERateLookup.Cli` checks published Form 470 and Form 471 rows from a terminal on Windows, macOS, and Linux. It calls the same read-only USAC lookup as the desktop apps. It does not create, change, certify, or submit a filing. Flags, samples, output formats, exit codes, and build steps are in the [command-line guide](docs/CLI.md). The [latest release](https://github.com/yingyu-wang/erate-form-470-471-lookup-tool/releases/latest) provides separate `ERateLookup-Cli` downloads for Windows, macOS, and Linux.
@@ -103,10 +118,6 @@ dotnet run --project Cli/ERateLookup.Cli.csproj -- --form 470 --ben 129370 --fy 
 `--diff` compares published Form 470 Original and Current rows from USAC Open Data dataset `jt8s-3q52`. Checked on 2026-11-11, application 270000266 publishes only Current rows, so that older example reports a VersionGap. Application 270002521 (BEN 129370, FY2027) still publishes both versions, and they differ in the RFP fields. The command does not store a local history of intermediate revisions, and it does not determine whether a change was substantial. The apps store later observed copies separately. `--diff` writes a table, CSV, JSON, or Excel. The Excel sheet is named `Form 470 diff` and uses the same columns as the CSV. Search by BEN, by the published applicant name, or by both. `--form both` lists Form 470 and Form 471 for that applicant and funding year. A name-only link is printed only when every row shares one published BEN. A published Form 470 does not establish a Form 471. Every table, CSV, and JSON row includes a USAC Open Data source link. The published 1.0.4 CLI already writes JSON (`--json`) and CSV (`--csv`). Version 1.0.5 keeps both. CSV rows also include `Linked`, `Form470Count`, and `Form471Count`. Version 1.0.6 adds `FrnStatus`, `CommittedAmount`, `FcdlDate`, `RevisedFcdlDate`, and `DisbursedAmount` from the public FRN Status dataset (`qdmp-ygft`) on table, CSV, and JSON rows. Application rows leave those five columns blank. `CommittedAmount` is an inference: `funding_commitment_request` when the published status is Funded. Q8, confirming that field against an FCDL, is pending. There is no EPC sign-in. `--xlsx` (alias `--excel`) requires `--output`. Without `--frn` it writes the 17 base columns. With `--frn` it also writes `FrnStatus`, `CommittedAmount`, `FcdlDate`, `RevisedFcdlDate`, and `DisbursedAmount` in the same order as CSV. `--csv`, `--json`, and `--xlsx` cannot be combined. Excel cells are text, including amounts. `--output` writes the body to a file. `--help` prints the full usage text.
 
 Version 1.0.7 records published FRN status, reported committed amount, FCDL date, revised FCDL date, and disbursement changes on a saved BEN portfolio, and stores Form 470 revision history in the Windows, macOS, Linux, and Android apps. The difference between stored Form 470 copies is computed in the app. It is not a USAC revision log. `CommittedAmount` is `funding_commitment_request` when the published status is Funded, and blank otherwise. That reported value is not a confirmed commitment letter. Q8 is pending.
-
-The San Diego Unified School District RFP calls the applicant "San Diego Unified." In the bundled California directory, USAC publishes that district as **San Diego City Unif Sch Dist**, BEN **143662**. The local California directory accepts `SDUSD`, `San Diego USD`, `San Diego Unified School District`, or reordered keywords such as `Diego San Unified`. It shows the published name and BEN for confirmation.
-
-Initials can match multiple districts. For example, `SUHSD` can mean Sweetwater or Salinas. Narrow the search to `Sweetwater UHSD` and check the BEN before selecting a result. Results are capped at 15. Numeric BEN lookup, nationwide live searches and CLI name filters are unchanged. This feature matches directory names, not arbitrary RFP text.
 
 | Exit code | Meaning |
 | --- | --- |
@@ -239,4 +250,4 @@ Original project code and documentation are available under the [MIT License](LI
 
 ## Contributors
 
-See [CONTRIBUTORS.md](CONTRIBUTORS.md), including credit for Codex (OpenAI), the AI coding assistant used during development.
+See [all contributors](CONTRIBUTORS.md), including OpenAI’s coding assistant [@codex](https://github.com/codex).
