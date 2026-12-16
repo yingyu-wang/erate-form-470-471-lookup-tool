@@ -53,7 +53,7 @@ See the [complete Android installation, update, troubleshooting, and USB guide](
 ## Features
 
 - Choose Form 470 or Form 471, funding year, and an exact BEN or California customer-name suggestion.
-- Search names locally after two characters, with up to 15 suggestions.
+- Search California district names locally after two characters, with up to 15 suggestions. Confirm the BEN before selecting a match when districts share initials.
 - View all distinct certified applications in the published dataset, one row per application.
 - View C2 budget snapshot information with forecast labeling where applicable.
 - Select all, unselect all, or choose individual/range selections; export only selected filings to CSV, Excel, or JSON.
