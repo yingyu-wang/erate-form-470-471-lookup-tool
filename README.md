@@ -4,7 +4,7 @@
 
 A portable C#/.NET 10 desktop tool with an Android development preview for finding published certified E-rate Form 470 and Form 471 applications by BEN and funding year. Windows uses Windows Forms; macOS and Linux use Avalonia. All platforms share the lookup, export, budget, and SQLite code.
 
-**Source version 1.0.9 · MIT license · Windows x64/ARM64, macOS Arm64/x64, Linux x64/ARM64, and Android preview**
+**Source version 1.1.0 · MIT license · Windows x64/ARM64, macOS Arm64/x64, Linux x64/ARM64, and Android preview**
 
 Release packages are unsigned by design.
 
@@ -62,7 +62,7 @@ See the [complete Android installation, update, troubleshooting, and USB guide](
 
 Successful filing queries are cached for two hours by **BEN + funding year + form type**. Each successful query replaces only its own cache entry. Directory and budget snapshots refresh separately when at least 24 hours old, retaining existing records if refresh fails. USAC query failures are shown as errors rather than reported as no filings.
 
-## Opportunity dashboard (source builds)
+## Opportunity dashboard in v1.1.0
 
 Open **Saved BENs / Watchlists**, select a list and enter one funding year.
 Choose **Form 470** and **Refresh watchlist** to collect data, then open
@@ -72,8 +72,8 @@ confirmed available C2 balances. Search for a service such as `wireless` or
 set a minimum confirmed balance to narrow the list.
 
 The [dashboard guide](docs/PORTFOLIO_GUIDE.md#opportunity-dashboard) explains
-the date ranges, data coverage and offline behavior. This feature is new
-since the v1.0.9 packages. [Preview the dashboard with sample data](docs/opportunity-dashboard.png).
+the date ranges, data coverage and offline behavior.
+[Preview the dashboard with sample data](docs/opportunity-dashboard.png).
 
 ## v1.0.2 saved BEN portfolios
 

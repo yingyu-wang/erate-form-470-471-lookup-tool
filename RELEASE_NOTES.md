@@ -1,5 +1,14 @@
 # E-rate Form 470 / 471 Lookup Tool — release notes
 
+## v1.1.0 — E-rate opportunity dashboard
+
+- Open **Saved BENs / Watchlists**, select a list and enter one funding year. Choose **Form 470** and **Refresh watchlist** to collect fresh data, then open **Opportunity dashboard**. You can also review saved data offline.
+- Review certified Form 470s, certifications from the last seven days, unread RFP changes, allowable contract dates in the next 30 days and newly funded requests. Check the RFP for the actual bid deadline.
+- Filter applications by service, applicant, BEN, manufacturer or minimum confirmed Category Two balance. The California C2 total counts each BEN once and excludes forecasts, preliminary amounts and unknown balances.
+- Check observation times and coverage, then open the USAC source for individual records. Viewing the dashboard preserves unread changes and watchlist selections.
+
+The dashboard is available on Windows, macOS, Linux and the Android preview. Desktop packages are unsigned and the macOS app is not notarized. Android preview version code 119 uses a generated debug signing key. Export saved data before uninstalling a previous preview if the signatures differ.
+
 ## v1.0.9 — Smarter California district search
 
 - Find districts by initials, common abbreviations or reordered keywords in the local directory. Try SDUSD, San Diego USD or Diego San Unified for BEN 143662.
