@@ -6,9 +6,9 @@ internal sealed record OpportunitySnapshot(WatchlistEntry Entry, SavedLookup? Fi
     Dictionary<string, string> Manufacturers, List<SavedChange> Revisions, FrnBaseline? Funding, List<SavedChange> FundingChanges);
 
 public sealed record OpportunityItem(string Title, string Summary, string Detail, string Source,
-    decimal? ConfirmedBalance, string SearchTerms);
+    decimal? ConfirmedBalance, string SearchTerms, string Services = "");
 
-public sealed record OpportunityMetric(string Label, string Value, string Explanation, IReadOnlyList<OpportunityItem> Items);
+public sealed record OpportunityMetric(string Label, string Value, string Explanation, IReadOnlyList<OpportunityItem> Items, bool IsForm470 = false);
 public sealed record OpportunityPage(string Status, IReadOnlyList<OpportunityItem> Items, int Index, int Count);
 
 /// <summary>Read-only, single-year projection of saved watchlist data. All clients use the same filters and date windows.</summary>
@@ -18,6 +18,17 @@ public sealed class OpportunityDashboard
     public const string SearchHint = "District, BEN, service, manufacturer or ID";
     public const string MinimumHint = "Min confirmed C2 ($)";
     public const int PageSize = 20;
+    static readonly (string Name, string[] Terms)[] ServiceGroups =
+    [
+        ("All services", []),
+        ("Wireless / Wi-Fi", ["wireless", "wi-fi", "wifi", "access point"]),
+        ("Switches", ["switch"]),
+        ("Firewalls", ["firewall"]),
+        ("Fiber / WAN", ["fiber", "fibre", "wide area network", "WAN"]),
+        ("Cabling", ["cabling", "cable"]),
+        ("Managed services", ["managed internal", "managed services", "MIBS"])
+    ];
+    public static IReadOnlyList<string> ServiceNames { get; } = ServiceGroups.Select(g => g.Name).ToArray();
     public string Heading
     {
         get;
@@ -47,7 +58,7 @@ public sealed class OpportunityDashboard
             throw new ArgumentException("Enter one funding year to open the opportunity dashboard.");
         ct.ThrowIfCancellationRequested();
         var year = selected[0];
-        var data = store.ReadOpportunities(list.Id, year, ct).ToList();
+        var data = store.ReadOpportunities(list.Id, year, ct);
         if (data.Count == 0)
             throw new InvalidOperationException("Save at least one BEN to this watchlist to open the dashboard.");
         var budgets = directory.GetBudgets(data.Select(d => d.Entry.Ben), year, ct);
@@ -91,7 +102,7 @@ public sealed class OpportunityDashboard
                         .Where(s => !string.IsNullOrWhiteSpace(s)));
                     var item = new OpportunityItem($"{DisplayName(f.Name, identity)} · BEN {entry.Ben} · 470 #{f.Number}",
                         $"Allowable contract date {Day(contract)} · Certified {Day(certified)} · {budgetText}" + (rfp ? " · RFP change" : ""),
-                        $"{services}\n{coverage}".Trim(), UsacSources.Application(FilingForm.Form470, f.Number), confirmed, terms + " " + services);
+                        $"{services}\n{coverage}".Trim(), UsacSources.Application(FilingForm.Form470, f.Number), confirmed, terms + " " + services, f.Services);
                     filings.Add((item, certified, contract, rfp));
                 }
             }
@@ -121,21 +132,23 @@ public sealed class OpportunityDashboard
         Coverage = $"Local snapshots · Today {Day(today)} · Form 470 coverage {savedCount}/{data.Count} · FRN coverage {data.Count(d => d.Funding is not null)}/{data.Count}"
             + (failed > 0 ? $" · {failed} failed or canceled 470 refreshes" : "")
             + (savedCount < data.Count ? " · Refresh watchlist with Form 470 to fill gaps." : "");
+        var stamp = DateTimeOffset.TryParse(budgets.Updated, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var updated)
+            ? Observed(updated) : budgets.Updated;
         var known = balances.Where(b => b.ConfirmedBalance.HasValue).ToList();
         var ordered = filings.OrderBy(f => f.Contract is null ? 2 : f.Contract < today ? 1 : 0)
             .ThenBy(f => f.Contract).ThenBy(f => f.Item.Title, StringComparer.OrdinalIgnoreCase).ToList();
         Metrics =
         [
-            Count("All Form 470s", "Saved applications, upcoming dates first. Verify current RFP terms before acting.", ordered.Select(f => f.Item)),
-            Count("Certified · 7 days", "Certification dates from " + Day(today.AddDays(-6)) + " through today, including earlier observations.",
+            FormCount("All Form 470s", "Saved applications, upcoming dates first. Verify current RFP terms before acting.", ordered.Select(f => f.Item)),
+            FormCount("Certified · 7 days", "Certification dates from " + Day(today.AddDays(-6)) + " through today, including earlier observations.",
                 filings.Where(f => f.Certified >= today.AddDays(-6) && f.Certified <= today).OrderByDescending(f => f.Certified).Select(f => f.Item)),
-            Count("RFP changes", "Unread changes to RFP fields on saved applications. Review Form 470 revisions for details.",
+            FormCount("RFP changes", "Unread changes to RFP fields on saved applications. Review Form 470 revisions for details.",
                 ordered.Where(f => f.Revised).Select(f => f.Item)),
-            Count("Contract · 30 days", "Allowable contract dates from today through " + Day(today.AddDays(29)) + ". Bid deadlines may differ.",
+            FormCount("Contract · 30 days", "Allowable contract dates from today through " + Day(today.AddDays(29)) + ". Bid deadlines may differ.",
                 ordered.Where(f => f.Contract >= today && f.Contract < today.AddDays(30)).Select(f => f.Item)),
-            Count("Newly funded", "Unread new or changed FRNs currently marked Funded. Verify the decision letter.", funded),
+            new("Newly funded", funded.Count.ToString("N0", Us), "Unread new or changed FRNs currently marked Funded. Verify the decision letter.", funded),
             new("Confirmed C2", known.Count == 0 ? "Unknown" : Money(known.Sum(b => b.ConfirmedBalance!.Value)),
-                $"Available pre-discount balance for {known.Count}/{data.Count} BENs. Confirmed only. California snapshot · {budgets.Updated}",
+                $"Available pre-discount balance for {known.Count}/{data.Count} BENs. Confirmed only. California snapshot · {stamp}",
                 balances.OrderByDescending(b => b.ConfirmedBalance).ToList())
         ];
     }
@@ -144,13 +157,13 @@ public sealed class OpportunityDashboard
     static bool IsRfpChange(FilingChange change) => Form470Revisions.IsChange(change)
         && change.Kind.Split(" · ")[^1] is "rfp_documents" or "rfp_identifier" or "service_request_rfp_attachment";
 
-    static OpportunityMetric Count(string label, string description, IEnumerable<OpportunityItem> items)
+    static OpportunityMetric FormCount(string label, string description, IEnumerable<OpportunityItem> items)
     {
         var list = items.ToList();
-        return new(label, list.Count.ToString("N0", Us), description, list);
+        return new(label, list.Count.ToString("N0", Us), description, list, IsForm470: true);
     }
 
-    public OpportunityPage Filter(int metric, string search, string minimum, int page = 0)
+    public OpportunityPage Filter(int metric, string search, string minimum, int page = 0, int service = 0)
     {
         var query = search.Trim();
         decimal? floor = null;
@@ -160,7 +173,9 @@ public sealed class OpportunityDashboard
                 return new("Enter a nonnegative minimum in dollars, e.g. 25000.50.", [], 0, 1);
             floor = amount;
         }
+        var group = Metrics[metric].IsForm470 ? ServiceGroups[service] : ServiceGroups[0];
         var rows = Metrics[metric].Items.Where(r => (floor is null || r.ConfirmedBalance >= floor)
+            && (group.Terms.Length == 0 || group.Terms.Any(term => r.Services.Contains(term, StringComparison.OrdinalIgnoreCase)))
             && (r.Title.Contains(query, StringComparison.OrdinalIgnoreCase) || r.SearchTerms.Contains(query, StringComparison.OrdinalIgnoreCase))).ToList();
         var pages = Math.Max(1, (rows.Count + PageSize - 1) / PageSize);
         page = Math.Clamp(page, 0, pages - 1);

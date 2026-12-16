@@ -36,6 +36,9 @@ public sealed partial class PortfolioActivity
             panel.AddView(input);
             return input;
         }
+        var services = new Spinner(this) { ContentDescription = "Filter Form 470 services" };
+        SetItems(services, OpportunityDashboard.ServiceNames);
+        panel.AddView(services);
         var search = Input(OpportunityDashboard.SearchHint, InputTypes.ClassText);
         var minimum = Input(OpportunityDashboard.MinimumHint, InputTypes.ClassNumber | InputTypes.NumberFlagDecimal);
         var summary = Label("");
@@ -58,7 +61,8 @@ public sealed partial class PortfolioActivity
         {
             var index = Math.Max(0, metrics.SelectedItemPosition);
             explanation.Text = dashboard.Metrics[index].Explanation;
-            var view = dashboard.Filter(index, search.Text ?? "", minimum.Text ?? "", requested);
+            services.Enabled = dashboard.Metrics[index].IsForm470;
+            var view = dashboard.Filter(index, search.Text ?? "", minimum.Text ?? "", requested, Math.Max(services.SelectedItemPosition, 0));
             current = view.Index;
             previous.Enabled = current > 0;
             next.Enabled = current + 1 < view.Count;
@@ -79,12 +83,13 @@ public sealed partial class PortfolioActivity
                 rows.AddView(open);
             }
         }
+        services.ItemSelected += (_, _) => Render(0);
         metrics.ItemSelected += (_, _) => Render(0);
         search.TextChanged += (_, _) => Render(0);
         minimum.TextChanged += (_, _) => Render(0);
         previous.Click += (_, _) => Render(current - 1);
         next.Click += (_, _) => Render(current + 1);
-        clear.Click += (_, _) => { search.Text = ""; minimum.Text = ""; };
+        clear.Click += (_, _) => { search.Text = ""; minimum.Text = ""; services.SetSelection(0); };
         Render(0);
         new AlertDialog.Builder(this)!.SetTitle(OpportunityDashboard.Title)!.SetView(scroll)!.SetPositiveButton("Close", (_, _) => { })!.Show();
     }

@@ -24,6 +24,7 @@ public sealed class OpportunityForm : Form
     readonly OpportunityDashboard dashboard;
     readonly List<Button> cards = [];
     readonly Label explanation = Caption(), status = Caption();
+    readonly ComboBox services = new() { Width = 170, DropDownStyle = ComboBoxStyle.DropDownList, AccessibleName = "Filter Form 470 services" };
     readonly TextBox search = new() { PlaceholderText = OpportunityDashboard.SearchHint, Width = 320, AccessibleName = OpportunityDashboard.SearchHint };
     readonly TextBox minimum = new() { PlaceholderText = OpportunityDashboard.MinimumHint, Width = 180, AccessibleName = OpportunityDashboard.MinimumHint };
     readonly Button previous = new() { Text = "Previous", AutoSize = true }, next = new() { Text = "Next", AutoSize = true };
@@ -87,9 +88,11 @@ public sealed class OpportunityForm : Form
         root.Controls.Add(metrics, 0, 2);
         root.Controls.Add(explanation, 0, 3);
         var clear = new Button { Text = "Clear filters", AutoSize = true };
-        clear.Click += (_, _) => { search.Clear(); minimum.Clear(); };
+        clear.Click += (_, _) => { search.Clear(); minimum.Clear(); services.SelectedIndex = 0; };
         var fields = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill };
-        fields.Controls.AddRange([search, minimum, clear, Caption("Filters apply to rows")]);
+        services.Items.AddRange(OpportunityDashboard.ServiceNames.ToArray());
+        services.SelectedIndex = 0;
+        fields.Controls.AddRange([services, search, minimum, clear]);
         root.Controls.Add(fields, 0, 4);
         results.DefaultCellStyle = new()
         {
@@ -116,6 +119,7 @@ public sealed class OpportunityForm : Form
         root.Controls.Add(footer, 0, 6);
         previous.Click += (_, _) => Render(page - 1);
         next.Click += (_, _) => Render(page + 1);
+        services.SelectedIndexChanged += (_, _) => Render(0);
         search.TextChanged += (_, _) => Render(0);
         minimum.TextChanged += (_, _) => Render(0);
         Render(0);
@@ -131,7 +135,8 @@ public sealed class OpportunityForm : Form
             cards[i].ForeColor = i == selected ? Color.White : Ink;
         }
         explanation.Text = dashboard.Metrics[selected].Explanation;
-        var view = dashboard.Filter(selected, search.Text, minimum.Text, requestedPage);
+        services.Enabled = dashboard.Metrics[selected].IsForm470;
+        var view = dashboard.Filter(selected, search.Text, minimum.Text, requestedPage, services.SelectedIndex);
         page = view.Index;
         previous.Enabled = page > 0;
         next.Enabled = page + 1 < view.Count;

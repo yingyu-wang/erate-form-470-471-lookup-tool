@@ -73,7 +73,7 @@ set a minimum confirmed balance to narrow the list.
 
 The [dashboard guide](docs/PORTFOLIO_GUIDE.md#opportunity-dashboard) explains
 the date ranges, data coverage and offline behavior. This feature is new
-since the v1.0.9 packages.
+since the v1.0.9 packages. [Preview the dashboard with sample data](docs/opportunity-dashboard.png).
 
 ## v1.0.2 saved BEN portfolios
 

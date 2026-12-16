@@ -123,12 +123,35 @@ public sealed class OpportunityDashboardTests : IDisposable
         Assert.Empty(empty.Metrics[0].Items);
         Assert.Contains("coverage 0/1", empty.Coverage);
         Save(Form("42"));
+        var earlier = store.BeginObservation();
         store.RecordOutcome(key, store.BeginObservation(), "Failed");
+        store.RecordOutcome(key, earlier, "Success");
         var dashboard = Load();
         Assert.Contains("failed", dashboard.Coverage);
         Assert.Contains("#42", Assert.Single(dashboard.Metrics[0].Items).Title);
         Assert.Throws<ArgumentException>(() => OpportunityDashboard.Load(store, directory, list, "2026,2027", Today));
         Assert.Throws<OperationCanceledException>(() => OpportunityDashboard.Load(store, directory, list, "2027", Today, new CancellationToken(true)));
+    }
+
+    [Fact]
+    public void OnlyCertifiedRowsEnterMetricsAndTheSavedBaselineStaysIntact()
+    {
+        Save(Form("1") with { Status = "Canceled" }, Form("2") with { Status = "certified" });
+        var dashboard = Load();
+        foreach (var index in new[] { 0, 1, 3 })
+            Assert.Contains("#2", Assert.Single(dashboard.Metrics[index].Items).Title);
+        Assert.Equal(2, store.Read(key)!.Filings.Count);
+    }
+
+    [Fact]
+    public void ServiceShortcutsMatchOnlyServiceTextAndLeaveBudgetRowsAvailable()
+    {
+        Save(Form("1") with { Services = "Wi-Fi access points" }, Form("2") with { Services = "Switches", Nickname = "Wireless" });
+        var dashboard = Load();
+        var wireless = OpportunityDashboard.ServiceNames.ToList().IndexOf("Wireless / Wi-Fi");
+        Assert.Contains("#1", Assert.Single(dashboard.Filter(0, "", "", service: wireless).Items).Title);
+        Assert.Empty(dashboard.Filter(0, "Switches", "", service: wireless).Items);
+        Assert.Single(dashboard.Filter(5, "", "", service: wireless).Items);
     }
 
     [Fact]

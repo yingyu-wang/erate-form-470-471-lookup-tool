@@ -22,7 +22,8 @@ public sealed partial class PortfolioWindow
 public sealed class OpportunityWindow : Window
 {
     readonly OpportunityDashboard dashboard;
-    readonly TextBox search = new() { PlaceholderText = OpportunityDashboard.SearchHint, Width = 320 };
+    readonly ComboBox services = new() { ItemsSource = OpportunityDashboard.ServiceNames, SelectedIndex = 0, Width = 180 };
+    readonly TextBox search = new() { PlaceholderText = OpportunityDashboard.SearchHint, Width = 310 };
     readonly TextBox minimum = new() { PlaceholderText = OpportunityDashboard.MinimumHint, Width = 185 };
     readonly TextBlock explanation = Label(""), status = Label("");
     readonly StackPanel results = new() { Spacing = 8 };
@@ -80,13 +81,15 @@ public sealed class OpportunityWindow : Window
         }
         Add(metrics, 2);
         Add(explanation, 3);
-        var fields = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        var fields = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        Avalonia.Automation.AutomationProperties.SetName(services, "Filter Form 470 services");
+        fields.Children.Add(services);
         fields.Children.Add(search);
         fields.Children.Add(minimum);
         var clear = new Button { Content = "Clear filters" };
-        clear.Click += (_, _) => { search.Text = ""; minimum.Text = ""; };
+        clear.Click += (_, _) => { search.Text = ""; minimum.Text = ""; services.SelectedIndex = 0; };
         fields.Children.Add(clear);
-        fields.Children.Add(Label("Filters apply to rows", 13));
+        ToolTip.SetTip(fields, "Filters apply to detail rows. Cards show the whole watchlist.");
         Add(fields, 4);
         viewer.Content = results;
         Add(viewer, 5);
@@ -97,6 +100,7 @@ public sealed class OpportunityWindow : Window
         Add(footer, 6);
         previous.Click += (_, _) => Render(page - 1);
         next.Click += (_, _) => Render(page + 1);
+        services.SelectionChanged += (_, _) => Render(0);
         search.TextChanged += (_, _) => Render(0);
         minimum.TextChanged += (_, _) => Render(0);
         Render(0);
@@ -119,7 +123,8 @@ public sealed class OpportunityWindow : Window
             cards[i].Foreground = i == selected ? Brushes.White : ink;
         }
         explanation.Text = dashboard.Metrics[selected].Explanation;
-        var view = dashboard.Filter(selected, search.Text ?? "", minimum.Text ?? "", requestedPage);
+        services.IsEnabled = dashboard.Metrics[selected].IsForm470;
+        var view = dashboard.Filter(selected, search.Text ?? "", minimum.Text ?? "", requestedPage, Math.Max(services.SelectedIndex, 0));
         page = view.Index;
         previous.IsEnabled = page > 0;
         next.IsEnabled = page + 1 < view.Count;

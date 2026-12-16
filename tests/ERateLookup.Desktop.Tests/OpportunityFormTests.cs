@@ -35,10 +35,16 @@ public sealed class OpportunityFormTests
                 metrics.Controls.OfType<Button>().Single(b => b.Text.Contains("Certified")).PerformClick();
                 Assert.Equal(1, grid.Rows.Count);
                 var fields = root.Controls.OfType<FlowLayoutPanel>().Single(p => p.Controls.OfType<TextBox>().Any());
+                var services = Assert.Single(fields.Controls.OfType<ComboBox>());
+                services.SelectedItem = "Switches";
+                Assert.Empty(grid.Rows.Cast<DataGridViewRow>());
+                services.SelectedItem = "Wireless / Wi-Fi";
+                Assert.Equal(1, grid.Rows.Count);
                 fields.Controls.OfType<TextBox>().First().Text = "Fiber";
                 Assert.Empty(grid.Rows.Cast<DataGridViewRow>());
                 fields.Controls.OfType<Button>().Single().PerformClick();
                 Assert.Equal(1, grid.Rows.Count);
+                Assert.Equal(0, services.SelectedIndex);
                 Assert.Contains("27001", grid.Rows[0].Cells[0].Value?.ToString());
             }
             catch (Exception ex) { failure = ex; }

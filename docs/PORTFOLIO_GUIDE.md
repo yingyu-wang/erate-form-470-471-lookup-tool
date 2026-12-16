@@ -89,6 +89,8 @@ The dashboard reads the entire selected list for that year, independent of the c
 
 Date ranges use the device's local calendar day. **Mark changes read** in the watchlist clears the corresponding unread events on the next dashboard open.
 
+Use **All services** on a Form 470 metric to choose wireless, switches, firewalls, fiber/WAN, cabling or managed services. These shortcuts match terms in the published service text and do not apply to the FRN and budget views.
+
 Search matches a case-insensitive substring in the selected metric across pages. Try a BEN, name, watchlist tag, ID, service or manufacturer. Manufacturer names come from matching saved Form 470 versions when available. Search does not inspect PDFs. The optional minimum accepts dollars such as `25000.50` and excludes BENs without confirmed balances. Both filters apply to the detail rows. The cards retain the full watchlist totals.
 
 ## Refresh and compare
