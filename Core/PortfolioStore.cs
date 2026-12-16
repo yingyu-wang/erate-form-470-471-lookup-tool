@@ -298,13 +298,57 @@ public sealed class PortfolioStore
     public List<SavedChange> UnreadChanges(LookupKey key)
     {
         using var db = Open();
-        using var c = Command(db, null, "SELECT sequence,observed_utc,payload FROM change_events WHERE query_key=$key AND acknowledged_utc IS NULL ORDER BY sequence,application", ("$key", key.Id));
+        return UnreadChanges(db, null, key);
+    }
+    static List<SavedChange> UnreadChanges(SqliteConnection db, SqliteTransaction? tx, LookupKey key)
+    {
+        using var c = Command(db, tx, "SELECT sequence,observed_utc,payload FROM change_events WHERE query_key=$key AND acknowledged_utc IS NULL ORDER BY sequence,application", ("$key", key.Id));
         using var r = c.ExecuteReader();
         var changes = new List<SavedChange>();
         while (r.Read())
             changes.Add(new(r.GetInt64(0), JsonSerializer.Deserialize<FilingChange>(r.GetString(2), Json)!, DateTimeOffset.Parse(r.GetString(1), CultureInfo.InvariantCulture)));
         return changes;
     }
+    internal List<OpportunitySnapshot> ReadOpportunities(string listId, int year, CancellationToken ct)
+    {
+        var snapshots = new List<OpportunitySnapshot>();
+        using var db = Open();
+        foreach (var entry in Entries(listId))
+        {
+            ct.ThrowIfCancellationRequested();
+            // Keep one BEN consistent, releasing the read lock between BENs so refreshes can commit.
+            using var tx = db.BeginTransaction(deferred: true);
+            var key = new LookupKey(entry.Ben, year, FilingForm.Form470);
+            var saved = Read(db, tx, key);
+            var frnKey = FrnKey(key);
+            // query_key is the primary key. RecordOutcome retains only the newest attempt.
+            using var outcome = Command(db, tx, "SELECT outcome FROM lookup_outcomes WHERE query_key=$key AND sequence>$seq",
+                ("$key", key.Id), ("$seq", saved?.Sequence ?? 0));
+            var lastAttempt = outcome.ExecuteScalar() as string;
+            var manufacturers = new Dictionary<string, string>();
+            if (saved is not null)
+            {
+                // Filter this deserialized copy only. The stored baseline stays untouched.
+                saved.Filings.RemoveAll(f => !string.Equals(f.Status?.Trim(), "Certified", StringComparison.OrdinalIgnoreCase));
+                foreach (var filing in saved.Filings)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var revision = ReadLatestForm470(db, tx, filing.Number);
+                    if (revision?.QueryKey != key.Id || revision.Sequence < saved.Sequence)
+                        continue;
+                    var version = revision.Rows.Any(r => r.Version == Form470Diff.CurrentVersion)
+                        ? Form470Diff.CurrentVersion : Form470Diff.OriginalVersion;
+                    manufacturers[filing.Number] = string.Join(", ", revision.Rows.Where(r => r.Version == version)
+                        .SelectMany(r => new[] { r.Manufacturer, r.OtherManufacturer })
+                        .Where(m => !string.IsNullOrWhiteSpace(m)).Distinct(StringComparer.OrdinalIgnoreCase));
+                }
+            }
+            snapshots.Add(new(entry, saved, lastAttempt, manufacturers, UnreadChanges(db, tx, key),
+                ReadFrns(db, tx, frnKey), UnreadChanges(db, tx, frnKey)));
+        }
+        return snapshots;
+    }
+
     public void Acknowledge(LookupKey key, long throughSequence)
     {
         using var db = Open();

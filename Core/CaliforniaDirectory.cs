@@ -203,13 +203,43 @@ public sealed class CaliforniaDirectory
         return 4;
     }
 
+    static string? BudgetCycle(int year) =>
+        year is >= 2026 and <= 2030 ? "FY2026-2030" : year is >= 2021 and <= 2025 ? "FY2021-2025" : null;
+
     public BudgetRow? GetBudget(string ben, int year)
     {
-        var cycle = year >= 2026 && year <= 2030 ? "FY2026-2030" : year >= 2021 && year <= 2025 ? "FY2021-2025" : null;
+        var cycle = BudgetCycle(year);
         if (cycle is null)
             return null;
         using var db = Open();
+        return GetBudget(db, null, ben, cycle);
+    }
+
+    internal (string Updated, Dictionary<string, BudgetRow> Rows) GetBudgets(IEnumerable<string> bens, int year, CancellationToken ct)
+    {
+        var rows = new Dictionary<string, BudgetRow>();
+        var cycle = BudgetCycle(year);
+        if (cycle is null)
+            return ("Cycle unavailable", rows);
+        using var db = Open();
+        using var tx = db.BeginTransaction(deferred: true);
+        using var stamp = db.CreateCommand();
+        stamp.Transaction = tx;
+        stamp.CommandText = "SELECT value FROM directory_meta WHERE key='updated'";
+        var updated = stamp.ExecuteScalar() as string ?? "Not yet loaded";
+        foreach (var ben in bens)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (GetBudget(db, tx, ben, cycle) is { } budget)
+                rows.Add(ben, budget);
+        }
+        return (updated, rows);
+    }
+
+    static BudgetRow? GetBudget(SqliteConnection db, SqliteTransaction? tx, string ben, string cycle)
+    {
         using var c = db.CreateCommand();
+        c.Transaction = tx;
         c.CommandText = "SELECT payload FROM c2_budgets WHERE ben=$ben AND cycle=$cycle";
         c.Parameters.AddWithValue("$ben", ben);
         c.Parameters.AddWithValue("$cycle", cycle);

@@ -62,6 +62,19 @@ See the [complete Android installation, update, troubleshooting, and USB guide](
 
 Successful filing queries are cached for two hours by **BEN + funding year + form type**. Each successful query replaces only its own cache entry. Directory and budget snapshots refresh separately when at least 24 hours old, retaining existing records if refresh fails. USAC query failures are shown as errors rather than reported as no filings.
 
+## Opportunity dashboard (source builds)
+
+Open **Saved BENs / Watchlists**, select a list and enter one funding year.
+Choose **Form 470** and **Refresh watchlist** to collect data, then open
+**Opportunity dashboard**. Select a metric to review recent certifications,
+RFP changes, upcoming allowable contract dates, newly funded requests or
+confirmed available C2 balances. Search for a service such as `wireless` or
+set a minimum confirmed balance to narrow the list.
+
+The [dashboard guide](docs/PORTFOLIO_GUIDE.md#opportunity-dashboard) explains
+the date ranges, data coverage and offline behavior. This feature is new
+since the v1.0.9 packages. [Preview the dashboard with sample data](docs/opportunity-dashboard.png).
+
 ## v1.0.2 saved BEN portfolios
 
 The new **Saved BENs / Watchlists** button opens named district lists, CSV imports,
