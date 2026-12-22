@@ -21,11 +21,11 @@ public sealed class OpportunityDashboard
     static readonly (string Name, string[] Terms)[] ServiceGroups =
     [
         ("All services", []),
-        ("Wireless / Wi-Fi", ["wireless", "wi-fi", "wifi", "access point"]),
+        ("Wireless / Wi-Fi", ["wireless", "wi-fi", "wifi", "access point", "wlan", "802.11"]),
         ("Switches", ["switch"]),
         ("Firewalls", ["firewall"]),
         ("Fiber / WAN", ["fiber", "fibre", "wide area network", "WAN"]),
-        ("Cabling", ["cabling", "cable"]),
+        ("Cabling", ["cabling", "cable", "cat5e", "cat 5e", "cat6", "cat 6", "category 6", "structured wiring"]),
         ("Managed services", ["managed internal", "managed services", "MIBS"])
     ];
     public static IReadOnlyList<string> ServiceNames { get; } = ServiceGroups.Select(g => g.Name).ToArray();
@@ -169,8 +169,9 @@ public sealed class OpportunityDashboard
         decimal? floor = null;
         if (!string.IsNullOrWhiteSpace(minimum))
         {
-            if (!decimal.TryParse(minimum.Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var amount))
-                return new("Enter a nonnegative minimum in dollars, e.g. 25000.50.", [], 0, 1);
+            if (!System.Text.RegularExpressions.Regex.IsMatch(minimum.Trim(), @"^\$?(?:(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]*)?|\.[0-9]+)$")
+                    || !decimal.TryParse(minimum.Trim(), NumberStyles.AllowDecimalPoint | NumberStyles.AllowThousands | NumberStyles.AllowCurrencySymbol, CultureInfo.GetCultureInfo("en-US"), out var amount))
+                return new("Enter a nonnegative minimum in US dollars, e.g. $25,000.50.", [], 0, 1);
             floor = amount;
         }
         var group = Metrics[metric].IsForm470 ? ServiceGroups[service] : ServiceGroups[0];
