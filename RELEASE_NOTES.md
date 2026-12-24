@@ -1,5 +1,12 @@
 # E-rate Form 470 / 471 Lookup Tool — release notes
 
+## v1.2.0 — Competitive intelligence (pending validation and release)
+
+- Select one saved BEN and ending funding year for five years of published Current FRN/line-item history.
+- Compare annual requested funding, providers by SPIN/service, equipment by manufacturer/model and FRN status, and inspect individual FRNs/line items. Filter and export the active view with source and caveats.
+- Unknown amounts remain blank; the funded-request proxy is not a verified commitment, and line-item costs are not added to FRN totals. USAC data does not identify competing bids or prove awards.
+- Windows, macOS/Linux and Android preview use the same analytics and export logic. Platform CI and manual device validation are required before tagging this version.
+
 ## v1.1.0 — E-rate opportunity dashboard
 
 - Open **Saved BENs / Watchlists**, select a list and enter one funding year. Choose **Form 470** and **Refresh watchlist** to collect fresh data, then open **Opportunity dashboard**. You can also review saved data offline.

@@ -54,6 +54,11 @@ public sealed class PortfolioSession
         this.client = client;
         Store = store;
     }
+    public async Task<CompetitiveDashboard> CompetitiveHistoryAsync(string ben, string name, int year, bool refresh, CancellationToken ct)
+    {
+        var history = await client.GetCompetitiveHistoryAsync(ben, year, refresh, ct).ConfigureAwait(false);
+        return new CompetitiveDashboard(ben, name, history);
+    }
     public void ClearView()
     {
         Rows = [];

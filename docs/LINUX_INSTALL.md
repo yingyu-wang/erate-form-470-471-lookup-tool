@@ -37,7 +37,7 @@ Alpine/musl, headless servers without a display, and 32-bit systems are not targ
 
    ```bash
    # Example: set this to the version of the downloaded archive, without the leading v.
-   version=1.1.0
+   version=1.2.0
    mkdir -p "$HOME/Applications"
    tar -xzf "ERateLookup-v${version}-linux-x64.tar.gz" -C "$HOME/Applications"
    "$HOME/Applications/ERateLookup-v${version}-linux-x64/ERateLookup"

@@ -66,7 +66,7 @@ Install Android platform tools on a computer. Enable Developer options and USB d
 ```sh
 adb devices
 # Example: set this to the version of the extracted APK, without the leading v.
-version=1.1.0
+version=1.2.0
 adb install -r "ERateLookup-v${version}-android-preview.apk"
 ```
 

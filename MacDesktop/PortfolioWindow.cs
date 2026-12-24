@@ -33,7 +33,7 @@ public sealed partial class PortfolioWindow : Window
         void Add(Control c, int row) { Grid.SetRow(c, row); root.Children.Add(c); }
         Button Action(string title, Func<Task> action, bool gate = true) { var b = new Button { Content = title, Padding = new(10, 6), Margin = new(0, 0, 6, 6) }; b.Click += async (_, _) => { if (gate) await Run(action); else await action(); }; if (gate) gated.Add(b); return b; }
         Task Do(Action action) { action(); return Task.CompletedTask; }
-        Add(Row(lists, listName, Action(OpportunityDashboard.Title, ShowDashboardAsync), Action("New list", () => Do(() => { var list = session.Store.CreateList(listName.Text ?? ""); ReloadLists(list.Id); })),
+        Add(Row(lists, listName, Action(OpportunityDashboard.Title, ShowDashboardAsync), Action(CompetitiveDashboard.Title, ShowCompetitiveAsync), Action("New list", () => Do(() => { var list = session.Store.CreateList(listName.Text ?? ""); ReloadLists(list.Id); })),
             Action("Rename list", () => Do(() => { session.Store.RenameList(RequireList(), listName.Text ?? ""); ReloadLists(ListId); })),
             Action("Delete list", async () => { if (await Confirm("Delete this watchlist? Saved filing history is retained.")) { session.Store.DeleteList(RequireList()); ReloadLists(); } })), 0);
         Add(Row(entries, ben, name, tags, Action("Save BEN", () => Do(() => { session.Store.SaveEntry(RequireList(), new(ben.Text ?? "", name.Text ?? "", tags.Text ?? "")); ReloadEntries(); })),
