@@ -161,12 +161,12 @@ public sealed partial class PortfolioWindow
 {
     async Task ShowCompetitiveAsync()
     {
-        var entry=entries.SelectedItem as WatchlistEntry??throw new InvalidOperationException("Select a saved BEN first.");
-        var selectedYears=PortfolioSession.ParseYears(years.Text??"");
-        if(selectedYears.Count!=1)throw new ArgumentException("Enter one ending funding year for five-year competitive history.");
-        status.Text="Loading five funding years from USAC…";var token=operation!.Token;
-        var dashboard=await session.CompetitiveHistoryAsync(entry.Ben,entry.Name,selectedYears[0],false,token);
-        if(!closed&&!token.IsCancellationRequested)await new CompetitiveWindow(dashboard).ShowDialog(this);
+        var entry = entries.SelectedItem as WatchlistEntry ?? throw new InvalidOperationException("Select a saved BEN first.");
+        var selectedYears = PortfolioSession.ParseYears(years.Text ?? "");
+        if (selectedYears.Count != 1) throw new ArgumentException("Enter one ending funding year for five-year competitive history.");
+        status.Text = "Loading five funding years from USAC…"; var token = operation!.Token;
+        var dashboard = await session.CompetitiveHistoryAsync(entry.Ben, entry.Name, selectedYears[0], false, token);
+        if (!closed && !token.IsCancellationRequested) await new CompetitiveWindow(dashboard).ShowDialog(this);
     }
 }
 
@@ -174,19 +174,19 @@ public sealed class CompetitiveWindow : Window
 {
     public CompetitiveWindow(CompetitiveDashboard dashboard)
     {
-        Title=CompetitiveDashboard.Title;Width=1190;Height=800;WindowStartupLocation=WindowStartupLocation.CenterOwner;
-        var root=new Grid{RowDefinitions=new("Auto,Auto,Auto,Auto,*,Auto"),Margin=new(16),RowSpacing=8};Content=root;
-        void Add(Control control,int row){Grid.SetRow(control,row);root.Children.Add(control);}
-        Add(new TextBlock{Text=dashboard.Heading,FontSize=22,FontWeight=FontWeight.SemiBold},0);
-        Add(new TextBlock{Text=dashboard.Disclaimer+"\n"+dashboard.Coverage,TextWrapping=TextWrapping.Wrap},1);
-        Add(new TextBlock{Text=dashboard.Trend(),TextWrapping=TextWrapping.Wrap},2);
-        var views=new ComboBox{ItemsSource=CompetitiveDashboard.Views,SelectedIndex=0,Width=220};var search=new TextBox{PlaceholderText="Filter by FY, provider, model, FRN…",Width=320};var export=new Button{Content="Export filtered CSV / Excel"};
-        var bar=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8};bar.Children.Add(views);bar.Children.Add(search);bar.Children.Add(export);Add(bar,3);
-        var results=new StackPanel{Spacing=6};Add(new ScrollViewer{Content=results},4);var status=new TextBlock();Add(status,5);
-        const int pageSize=50;int page=0;var previous=new Button{Content="Previous"};var next=new Button{Content="Next"};bar.Children.Add(previous);bar.Children.Add(next);
-        void Render(){var table=dashboard.Table(views.SelectedIndex,search.Text);page=Math.Clamp(page,0,Math.Max(0,(table.Rows.Count-1)/pageSize));results.Children.Clear();foreach(var r in table.Rows.Skip(page*pageSize).Take(pageSize)){var panel=new StackPanel{Spacing=4};panel.Children.Add(new TextBlock{Text=string.Join("  ·  ",table.Columns.Zip(r,(c,v)=>c+": "+(string.IsNullOrEmpty(v)?"Unknown":v))),TextWrapping=TextWrapping.Wrap});int index=Array.IndexOf(table.Columns,"FRN");if(views.SelectedIndex==3&&index>=0){var detail=new Button{Content="Equipment line details"};var frn=r[index];detail.Click+=(_,_)=>{views.SelectedIndex=4;search.Text=frn;};panel.Children.Add(detail);}index=Array.IndexOf(table.Columns,"USAC source");if(index>=0&&Uri.TryCreate(r[index],UriKind.Absolute,out var uri)&&uri.Scheme=="https"){var source=new Button{Content="USAC source"};source.Click+=(_,_)=>{try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri.AbsoluteUri){UseShellExecute=true});}catch(Exception ex)when(AppExceptions.IsOperational(ex)){status.Text=ex.Message;}};panel.Children.Add(source);}results.Children.Add(new Border{Child=panel,Padding=new(8),BorderThickness=new(0,0,0,1),BorderBrush=Brushes.Gray});}status.Text=$"{table.Rows.Count} records · page {page+1}/{Math.Max(1,(table.Rows.Count+49)/50)}";previous.IsEnabled=page>0;next.IsEnabled=(page+1)*pageSize<table.Rows.Count;}
-        views.SelectionChanged+=(_,_)=>{page=0;Render();};search.TextChanged+=(_,_)=>{page=0;Render();};previous.Click+=(_,_)=>{page--;Render();};next.Click+=(_,_)=>{page++;Render();};
-        export.Click+=async(_,_)=>{try{using var file=await StorageProvider.SaveFilePickerAsync(new(){Title="Export competitive history",SuggestedFileName="E-rate-competitive-history.xlsx",FileTypeChoices=[new Avalonia.Platform.Storage.FilePickerFileType("Excel"){Patterns=["*.xlsx"]},new Avalonia.Platform.Storage.FilePickerFileType("CSV"){Patterns=["*.csv"]}]});if(file is null)return;var path=file.TryGetLocalPath()??throw new IOException("Choose a local file.");dashboard.Export(path,views.SelectedIndex,search.Text);status.Text="Exported filtered records.";}catch(Exception ex)when(AppExceptions.IsOperational(ex)){status.Text=ex.Message;}};
+        Title = CompetitiveDashboard.Title; Width = 1190; Height = 800; WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        var root = new Grid { RowDefinitions = new("Auto,Auto,Auto,Auto,*,Auto"), Margin = new(16), RowSpacing = 8 }; Content = root;
+        void Add(Control control, int row) { Grid.SetRow(control, row); root.Children.Add(control); }
+        Add(new TextBlock { Text = dashboard.Heading, FontSize = 22, FontWeight = FontWeight.SemiBold }, 0);
+        Add(new TextBlock { Text = dashboard.Disclaimer + "\n" + dashboard.Coverage, TextWrapping = TextWrapping.Wrap }, 1);
+        Add(new TextBlock { Text = dashboard.Trend(), TextWrapping = TextWrapping.Wrap }, 2);
+        var views = new ComboBox { ItemsSource = CompetitiveDashboard.Views, SelectedIndex = 0, Width = 220 }; var search = new TextBox { PlaceholderText = "Filter by FY, provider, model, FRN…", Width = 320 }; var export = new Button { Content = "Export filtered CSV / Excel" };
+        var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 }; bar.Children.Add(views); bar.Children.Add(search); bar.Children.Add(export); Add(bar, 3);
+        var results = new StackPanel { Spacing = 6 }; Add(new ScrollViewer { Content = results }, 4); var status = new TextBlock(); Add(status, 5);
+        const int pageSize = 50; int page = 0; var previous = new Button { Content = "Previous" }; var next = new Button { Content = "Next" }; bar.Children.Add(previous); bar.Children.Add(next);
+        void Render() { var table = dashboard.Table(views.SelectedIndex, search.Text); page = Math.Clamp(page, 0, Math.Max(0, (table.Rows.Count - 1) / pageSize)); results.Children.Clear(); foreach (var r in table.Rows.Skip(page * pageSize).Take(pageSize)) { var panel = new StackPanel { Spacing = 4 }; panel.Children.Add(new TextBlock { Text = string.Join("  ·  ", table.Columns.Zip(r, (c, v) => c + ": " + (string.IsNullOrEmpty(v) ? "Unknown" : v))), TextWrapping = TextWrapping.Wrap }); int index = Array.IndexOf(table.Columns, "FRN"); if (views.SelectedIndex == 3 && index >= 0) { var detail = new Button { Content = "Equipment line details" }; var frn = r[index]; detail.Click += (_, _) => { views.SelectedIndex = 4; search.Text = frn; }; panel.Children.Add(detail); } index = Array.IndexOf(table.Columns, "USAC source"); if (index >= 0 && Uri.TryCreate(r[index], UriKind.Absolute, out var uri) && uri.Scheme == "https") { var source = new Button { Content = "USAC source" }; source.Click += (_, _) => { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true }); } catch (Exception ex) when (AppExceptions.IsOperational(ex)) { status.Text = ex.Message; } }; panel.Children.Add(source); } results.Children.Add(new Border { Child = panel, Padding = new(8), BorderThickness = new(0, 0, 0, 1), BorderBrush = Brushes.Gray }); } status.Text = $"{table.Rows.Count} records · page {page + 1}/{Math.Max(1, (table.Rows.Count + 49) / 50)}"; previous.IsEnabled = page > 0; next.IsEnabled = (page + 1) * pageSize < table.Rows.Count; }
+        views.SelectionChanged += (_, _) => { page = 0; Render(); }; search.TextChanged += (_, _) => { page = 0; Render(); }; previous.Click += (_, _) => { page--; Render(); }; next.Click += (_, _) => { page++; Render(); };
+        export.Click += async (_, _) => { try { using var file = await StorageProvider.SaveFilePickerAsync(new() { Title = "Export competitive history", SuggestedFileName = "E-rate-competitive-history.xlsx", FileTypeChoices = [new Avalonia.Platform.Storage.FilePickerFileType("Excel") { Patterns = ["*.xlsx"] }, new Avalonia.Platform.Storage.FilePickerFileType("CSV") { Patterns = ["*.csv"] }] }); if (file is null) return; var path = file.TryGetLocalPath() ?? throw new IOException("Choose a local file."); dashboard.Export(path, views.SelectedIndex, search.Text); status.Text = "Exported filtered records."; } catch (Exception ex) when (AppExceptions.IsOperational(ex)) { status.Text = ex.Message; } };
         Render();
     }
 }
