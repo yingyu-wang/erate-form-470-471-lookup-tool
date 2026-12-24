@@ -67,6 +67,19 @@ public sealed class UsacRow
     [JsonPropertyName("entities")][JsonConverter(typeof(SodaTextConverter))] public string Entities { get; set; } = "";
     [JsonPropertyName("installation_initial")][JsonConverter(typeof(SodaTextConverter))] public string InstallationInitial { get; set; } = "";
     [JsonPropertyName("maintenance_technical_support")][JsonConverter(typeof(SodaTextConverter))] public string MaintenanceTechnicalSupport { get; set; } = "";
+    [JsonPropertyName("funding_year")][JsonConverter(typeof(SodaTextConverter))] public string FundingYear { get; set; } = "";
+    [JsonPropertyName("spin_name")][JsonConverter(typeof(SodaTextConverter))] public string ProviderName { get; set; } = "";
+    [JsonPropertyName("provider_spin")][JsonConverter(typeof(SodaTextConverter))] public string ProviderSpin { get; set; } = "";
+    [JsonPropertyName("establishing_form_470")][JsonConverter(typeof(SodaTextConverter))] public string EstablishingForm470 { get; set; } = "";
+    [JsonPropertyName("award_date")][JsonConverter(typeof(SodaTextConverter))] public string AwardDate { get; set; } = "";
+    [JsonPropertyName("contract_expiration_date")][JsonConverter(typeof(SodaTextConverter))] public string ContractExpirationDate { get; set; } = "";
+    [JsonPropertyName("total_pre_discount_costs")][JsonConverter(typeof(SodaTextConverter))] public string TotalPreDiscountCost { get; set; } = "";
+    [JsonPropertyName("form_471_line_item_number")][JsonConverter(typeof(SodaTextConverter))] public string LineItemNumber { get; set; } = "";
+    [JsonPropertyName("form_471_product_name")][JsonConverter(typeof(SodaTextConverter))] public string Product { get; set; } = "";
+    [JsonPropertyName("model_of_equipment")][JsonConverter(typeof(SodaTextConverter))] public string EquipmentModel { get; set; } = "";
+    [JsonPropertyName("monthly_quantity")][JsonConverter(typeof(SodaTextConverter))] public string MonthlyQuantity { get; set; } = "";
+    [JsonPropertyName("one_time_quantity")][JsonConverter(typeof(SodaTextConverter))] public string OneTimeQuantity { get; set; } = "";
+    [JsonPropertyName("pre_discount_extended_eligible_line_item_costs")][JsonConverter(typeof(SodaTextConverter))] public string LineEligibleCost { get; set; } = "";
     // Published FRN Status (qdmp-ygft) fields. CommittedAmount is not stored here.
     // FrnCommitment maps funding_commitment_request when the status is Funded.
     // That mapping is an inference; Q8 (confirming it against an FCDL) is pending.
@@ -139,7 +152,7 @@ public sealed record QueryResult<T>(T Data, DateTimeOffset FetchedAt, bool FromC
 public sealed record EntityResults(List<Entity> Matches, bool Limited);
 public sealed record CacheEntry(DateTimeOffset FetchedAt, List<UsacRow> Rows);
 
-public sealed class UsacClient : IDisposable
+public sealed partial class UsacClient : IDisposable
 {
     public const string Endpoint = "https://opendata.usac.org/resource/jt8s-3q52.json";
     public const string Form471Endpoint = "https://opendata.usac.org/resource/9s6i-myen.json";
