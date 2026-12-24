@@ -23,7 +23,8 @@ public sealed class CompetitiveHistoryDataTests
             Assert.Equal("CW9174I", result.Lines[0].Model);
             Assert.Equal("1000.00", result.Lines[0].EligibleCost);
             Assert.False(result.FromCache);
-            Assert.All(handler.Queries.Where(q => q.Contains("$where=")), q => {
+            Assert.All(handler.Queries.Where(q => q.Contains("$where=")), q =>
+            {
                 Assert.Contains("ben='144027'", q);
                 Assert.Contains("funding_year='2026'", q);
                 Assert.Contains("form_version='Current'", q);
