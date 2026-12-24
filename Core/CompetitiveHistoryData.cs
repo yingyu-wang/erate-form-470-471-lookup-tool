@@ -29,8 +29,10 @@ public sealed partial class UsacClient
 
     public async Task<CompetitiveYear> GetCompetitiveYearAsync(string ben, int year, bool refresh, CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(ben) || !ben.All(char.IsAsciiDigit)) throw new ArgumentException("BEN must contain digits only.", nameof(ben));
-        if (year is < 2016 or > 2100) throw new ArgumentOutOfRangeException(nameof(year));
+        if (string.IsNullOrWhiteSpace(ben) || !ben.All(char.IsAsciiDigit))
+            throw new ArgumentException("BEN must contain digits only.", nameof(ben));
+        if (year is < 2016 or > 2100)
+            throw new ArgumentOutOfRangeException(nameof(year));
         var where = "ben=" + Literal(ben) + " AND funding_year=" + Literal(year.ToString(CultureInfo.InvariantCulture)) + " AND form_version='Current'";
         var requests = await CompetitiveRowsAsync(FrnStatusEndpoint, UsacSources.FundingRequestDataset,
             CompetitiveFrnSelect, where, "funding_request_number,application_number,:id", false, ben, year, refresh, ct).ConfigureAwait(false);
@@ -48,7 +50,8 @@ public sealed partial class UsacClient
     /// <summary>Read five consecutive years, inclusive of the selected end year. Fail on incomplete coverage, never synthesize empty years.</summary>
     public async Task<IReadOnlyList<CompetitiveYear>> GetCompetitiveHistoryAsync(string ben, int endYear, bool refresh, CancellationToken ct = default)
     {
-        if (endYear is < 2020 or > 2100) throw new ArgumentOutOfRangeException(nameof(endYear));
+        if (endYear is < 2020 or > 2100)
+            throw new ArgumentOutOfRangeException(nameof(endYear));
         var history = new List<CompetitiveYear>();
         for (var year = endYear - 4; year <= endYear; year++)
         {
@@ -67,19 +70,24 @@ public sealed partial class UsacClient
             return prior;
         var before = await RowsUpdatedAtAsync(dataset, ct).ConfigureAwait(false);
         var count = await CountRowsAsync(endpoint, where, ct).ConfigureAwait(false);
-        if (count < 0 || count > MaxFilingRows) throw new InvalidOperationException(ResultLimitMessage);
+        if (count < 0 || count > MaxFilingRows)
+            throw new InvalidOperationException(ResultLimitMessage);
         var all = new List<UsacRow>();
         var identities = new HashSet<(string, string, string)>();
         for (var offset = 0; offset < count; offset += FilingPageSize)
         {
-            var query = EncodeQuery(new Dictionary<string, string> {
-                ["$select"] = select, ["$where"] = where, ["$order"] = order,
+            var query = EncodeQuery(new Dictionary<string, string>
+            {
+                ["$select"] = select,
+                ["$where"] = where,
+                ["$order"] = order,
                 ["$limit"] = Math.Min((long)FilingPageSize, count - offset).ToString(CultureInfo.InvariantCulture),
                 ["$offset"] = offset.ToString(CultureInfo.InvariantCulture)
             });
             using var document = await ReadJsonAsync(endpoint + "?" + query, ct).ConfigureAwait(false);
             var page = document.RootElement.Deserialize<List<UsacRow>>() ?? throw new JsonException("USAC returned an empty response body.");
-            if (page.Count != Math.Min((long)FilingPageSize, count - offset)) throw new InvalidOperationException("Competitive history row count changed during paging.");
+            if (page.Count != Math.Min((long)FilingPageSize, count - offset))
+                throw new InvalidOperationException("Competitive history row count changed during paging.");
             foreach (var row in page)
             {
                 if (row.Ben != ben || row.FundingYear != year.ToString(CultureInfo.InvariantCulture) || row.Version != "Current" ||
@@ -91,7 +99,8 @@ public sealed partial class UsacClient
             }
         }
         var after = await RowsUpdatedAtAsync(dataset, ct).ConfigureAwait(false);
-        if (before != after) throw new InvalidOperationException(PagingDriftMessage(dataset, before, after));
+        if (before != after)
+            throw new InvalidOperationException(PagingDriftMessage(dataset, before, after));
         var fetched = clock();
         await WriteCacheAsync(key, fetched, all, ct).ConfigureAwait(false);
         return new(all, fetched, false);
