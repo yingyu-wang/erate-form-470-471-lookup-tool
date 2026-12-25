@@ -149,3 +149,40 @@ public sealed class OpportunityForm : Form
         }
     }
 }
+
+public sealed partial class PortfolioForm
+{
+    async Task ShowCompetitiveAsync()
+    {
+        var entry = entries.SelectedItem as WatchlistEntry ?? throw new InvalidOperationException("Select a saved BEN first.");
+        var selectedYears = PortfolioSession.ParseYears(years.Text);
+        if (selectedYears.Count != 1) throw new ArgumentException("Enter one ending funding year for five-year competitive history.");
+        status.Text = "Loading five funding years from USAC…";
+        var token = operation!.Token;
+        var view = await session.CompetitiveHistoryAsync(entry.Ben, entry.Name, selectedYears[0], false, token);
+        if (!IsDisposed && !token.IsCancellationRequested) { using var dialog = new CompetitiveForm(view); dialog.ShowDialog(this); }
+    }
+}
+
+public sealed class CompetitiveForm : Form
+{
+    public CompetitiveForm(CompetitiveDashboard dashboard)
+    {
+        Text = CompetitiveDashboard.Title; Width = 1190; Height = 820; StartPosition = FormStartPosition.CenterParent;
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 6, Padding = new(12) };
+        for (int i = 0; i < 6; i++) root.RowStyles.Add(new(i == 4 ? SizeType.Percent : SizeType.AutoSize, i == 4 ? 100 : 0));
+        Controls.Add(root);
+        root.Controls.Add(new Label { Text = dashboard.Heading, AutoSize = true, Font = new Font(Font.FontFamily, 15, FontStyle.Bold) }, 0, 0);
+        root.Controls.Add(new Label { Text = dashboard.Disclaimer + "\n" + dashboard.Coverage, AutoSize = true, MaximumSize = new(1050, 0) }, 0, 1);
+        var trend = new TextBox { ReadOnly = true, Multiline = true, Height = 112, Dock = DockStyle.Top, Text = dashboard.Trend(), ScrollBars = ScrollBars.Vertical }; root.Controls.Add(trend, 0, 2);
+        var views = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 210 }; views.Items.AddRange(CompetitiveDashboard.Views); views.SelectedIndex = 0;
+        var search = new TextBox { PlaceholderText = "Filter by FY, provider, model, FRN…", Width = 300 }; var export = new Button { Text = "Export filtered CSV / Excel", AutoSize = true }; var controls = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true }; controls.Controls.AddRange([views, search, export]); root.Controls.Add(controls, 0, 3);
+        var grid = new DataGridView { ReadOnly = true, AllowUserToAddRows = false, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.DisplayedCells, Dock = DockStyle.Fill, RowHeadersVisible = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect }; root.Controls.Add(grid, 0, 4);
+        var status = new Label { AutoSize = true }; root.Controls.Add(status, 0, 5);
+        void Render() { var table = dashboard.Table(views.SelectedIndex, search.Text); grid.Columns.Clear(); foreach (var c in table.Columns) grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = c, SortMode = DataGridViewColumnSortMode.NotSortable }); foreach (var row in table.Rows) grid.Rows.Add(row.Cast<object>().ToArray()); status.Text = $"{table.Rows.Count} records · blank values are unknown"; }
+        views.SelectedIndexChanged += (_, _) => Render(); search.TextChanged += (_, _) => Render();
+        export.Click += (_, _) => { using var picker = new SaveFileDialog { FileName = "E-rate-competitive-history.xlsx", Filter = "Excel (*.xlsx)|*.xlsx|CSV (*.csv)|*.csv" }; if (picker.ShowDialog(this) != DialogResult.OK) return; try { dashboard.Export(picker.FileName, views.SelectedIndex, search.Text); status.Text = "Exported filtered records."; } catch (Exception ex) when (AppExceptions.IsOperational(ex)) { status.Text = ex.Message; } };
+        grid.CellDoubleClick += (_, e) => { if (e.RowIndex < 0 || e.ColumnIndex < 0) return; var value = grid.Rows[e.RowIndex].Cells[e.ColumnIndex].Value?.ToString(); if (grid.Columns[e.ColumnIndex].HeaderText == "FRN" && !string.IsNullOrWhiteSpace(value)) { views.SelectedIndex = 4; search.Text = value; } else if (grid.Columns[e.ColumnIndex].HeaderText == "USAC source" && Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme == "https") try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true }); } catch (Exception ex) when (AppExceptions.IsOperational(ex)) { status.Text = ex.Message; } };
+        Render();
+    }
+}

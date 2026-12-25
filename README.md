@@ -4,7 +4,7 @@
 
 A portable C#/.NET 10 desktop tool with an Android development preview for finding published certified E-rate Form 470 and Form 471 applications by BEN and funding year. Windows uses Windows Forms; macOS and Linux use Avalonia. All platforms share the lookup, export, budget, and SQLite code.
 
-**Source version 1.1.0 · MIT license · Windows x64/ARM64, macOS Arm64/x64, Linux x64/ARM64, and Android preview**
+**Source version 1.2.0 · MIT license · Windows x64/ARM64, macOS Arm64/x64, Linux x64/ARM64, and Android preview**
 
 Release packages are unsigned by design.
 
@@ -61,6 +61,10 @@ See the [complete Android installation, update, troubleshooting, and USB guide](
 - Use bundled seed data to create the local SQLite database without an initial download.
 
 Successful filing queries are cached for two hours by **BEN + funding year + form type**. Each successful query replaces only its own cache entry. Directory and budget snapshots refresh separately when at least 24 hours old, retaining existing records if refresh fails. USAC query failures are shown as errors rather than reported as no filings.
+
+## Competitive intelligence in v1.2.0
+
+In **Saved BENs / Watchlists**, choose one saved BEN, enter a single ending funding year, and open **Competitive intelligence**. The tool reads five inclusive funding years from the public USAC FRN Status and FRN Line Items datasets, shows a requested-funding trend, and provides separate annual, provider/service, equipment manufacturer/model, FRN and line-detail views. Filter a view by provider, year, model or FRN, and export all filtered rows to CSV or Excel. Source links and coverage timestamps are provided. Missing amounts are unknown; applicant-reported Form 471 data is not a bid tabulation, confirmed contract award, or actual purchase price. Equipment costs are pre-discount eligible, not allocated commitments. See [source and validation details](docs/COMPETITIVE_INTELLIGENCE.md).
 
 ## Opportunity dashboard in v1.1.0
 

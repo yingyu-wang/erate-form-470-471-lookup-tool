@@ -15,3 +15,7 @@ Complete result sets are cached separately by dataset and BEN/year with the exis
 Stage 2: provider/year/service analytics at FRN granularity; equipment manufacturer/model/function analytics at line granularity; explicit missing values and award limitations.
 
 Stage 3: dashboard, filters, drill-down and selected exports using the shared Core on each platform; test offline fixtures and verify live Clovis Unified (BEN 144027) separately.
+
+## Dashboard use
+
+Select a single BEN in Saved BENs / Watchlists and enter one ending year. Five years are included, including years with zero published records. The chart shows requested funding (not committed or disbursed). Select Funding by year, Providers, Equipment, FRN details or Equipment line details; text filters apply to the selected table. Export writes all filtered records, not just the page. Source links in detail views open USAC. A failed or incomplete source lookup shows an error instead of zero. Excel exports preserve numeric strings like the existing exporter. No release is tagged until the repository's normal CI and live source gates pass.

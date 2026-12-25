@@ -56,6 +56,7 @@ public sealed partial class PortfolioActivity : Activity
         root.AddView(Button("Refresh watchlist",()=>RefreshAsync(false)));root.AddView(Button("Refresh selected BEN",()=>RefreshAsync(true)));
         root.AddView(Button("Open saved / offline",()=>Do(()=>{session.LoadSaved(Queries(false));page=0;Render();status.Text="Saved results; no network request made.";})));
         root.AddView(Button(OpportunityDashboard.Title, ShowDashboardAsync));
+        root.AddView(Button(CompetitiveDashboard.Title, ShowCompetitiveAsync));
         root.AddView(Button("Cancel",()=>Do(()=>operation?.Cancel()),false));
         keyword=Field(root,"Keyword");service=Field(root,"Service contains");changes=new CheckBox(this){Text="Changes only",ContentDescription="Includes Form 470 revision differences, FRN status, and reported committed amount"};root.AddView(changes);gated.Add(changes);
         root.AddView(Button("Apply filters",()=>Do(()=>{page=0;Render();})));
