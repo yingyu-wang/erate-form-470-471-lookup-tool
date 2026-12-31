@@ -137,6 +137,72 @@ public class WatchlistChangeReporterTests
     }
 
     [Fact]
+    public async Task PendingDigestSurvivesListEditsEvenWhenListIsEmpty()
+    {
+        var path = Directory.CreateTempSubdirectory();
+        try
+        {
+            var store = new PortfolioStore(path.FullName);
+            store.SaveEntry("favorites", district);
+            store.SaveLive(key, store.BeginObservation(), new([], now.AddDays(-1), false));
+            var handler = new Handler { Fail = false };
+            using var http = new HttpClient(handler);
+            using var client = new UsacClient(http, path.FullName, () => now);
+            var directory = new CaliforniaDirectory(http, path.FullName);
+            directory.Replace([], [], DateTimeOffset.UtcNow);
+            var reporter = new WatchlistChangeReporter(new(client, store), directory, () => now);
+            WatchAlert? queued = null;
+            await Assert.ThrowsAsync<IOException>(() => reporter.CheckAsync("Favorites", 2026, rows =>
+            {
+                queued = Assert.Single(rows);
+                throw new IOException("Output unavailable");
+            }));
+            store.RemoveEntry("favorites", district.Ben);
+            handler.Fail = true;
+            Assert.Equal(1, await reporter.CheckAsync("Favorites", 2026, rows => Assert.Equal(queued, Assert.Single(rows))));
+            await Assert.ThrowsAsync<ArgumentException>(() => reporter.CheckAsync("Favorites", 2026, _ => { }));
+        }
+        finally { path.Delete(true); }
+    }
+
+    [Fact]
+    public async Task FirstScheduledCheckDoesNotResendOldEventsButExplicitReplayIncludesLegacyRows()
+    {
+        var path = Directory.CreateTempSubdirectory();
+        try
+        {
+            var store = new PortfolioStore(path.FullName);
+            store.SaveEntry("favorites", district);
+            var form471 = new LookupKey(district.Ben, key.Year, FilingForm.Form471);
+            store.SaveLive(form471, store.BeginObservation(), new([], now.AddDays(-2), false));
+            store.SaveLive(form471, store.BeginObservation(), new([new Filing("471", district.Ben, "", "", "", "", "")], now.AddDays(-1), false));
+            // Simulate a retained change written before the optional delivery-order table existed.
+            using (var db = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=" + Path.Combine(path.FullName, "portfolio.sqlite3") + ";Pooling=False"))
+            {
+                db.Open();
+                using var command = db.CreateCommand();
+                command.CommandText = "DELETE FROM watch_event_order";
+                command.ExecuteNonQuery();
+            }
+            var handler = new Handler { Fail = false };
+            using var http = new HttpClient(handler);
+            using var client = new UsacClient(http, path.FullName, () => now);
+            var directory = new CaliforniaDirectory(http, path.FullName);
+            directory.Replace([], [], DateTimeOffset.UtcNow);
+            var reporter = new WatchlistChangeReporter(new(client, store), directory, () => now);
+            Assert.Equal(0, await reporter.CheckAsync("Favorites", 2026, rows => Assert.Empty(rows)));
+            Assert.Equal(1, await reporter.CheckAsync("Favorites", 2026, rows =>
+            {
+                var alert = Assert.Single(rows);
+                Assert.Equal("New Form 471", alert.Kind);
+                Assert.Equal("471", alert.ApplicationOrFrn);
+            }, now.AddDays(-2)));
+            Assert.Equal(0, await reporter.CheckAsync("Favorites", 2026, rows => Assert.Empty(rows)));
+        }
+        finally { path.Delete(true); }
+    }
+
+    [Fact]
     public async Task MembershipIsRevalidatedAfterNetworkWork()
     {
         var path = Directory.CreateTempSubdirectory();

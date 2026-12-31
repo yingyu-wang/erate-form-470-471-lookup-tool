@@ -111,8 +111,10 @@ public sealed partial class UsacClient
         var after = await RowsUpdatedAtAsync(dataset, ct).ConfigureAwait(false);
         if (before != after)
             throw new InvalidOperationException(PagingDriftMessage(dataset, before, after));
+        if (!long.TryParse(after, NumberStyles.None, CultureInfo.InvariantCulture, out var revision))
+            throw new JsonException("Invalid USAC competitive dataset revision.");
         var fetched = clock();
-        await WriteCacheAsync(key, fetched, all, ct).ConfigureAwait(false);
+        await WriteCacheAsync(key, fetched, all, ct, revision).ConfigureAwait(false);
         return new(all, fetched, false);
     }
 }

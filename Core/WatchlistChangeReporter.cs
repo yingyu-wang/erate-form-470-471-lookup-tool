@@ -106,18 +106,26 @@ public sealed class WatchlistChangeReporter(PortfolioSession session, California
             throw new ArgumentException("Choose one uniquely named local watchlist.");
         var id = matches[0].Id;
         var entries = store.Entries(id);
-        if (entries.Count > maxBen)
-            throw new ArgumentException($"List has {entries.Count} BENs, above --max-ben {maxBen}. No partial check was made.");
-        var queries = PortfolioSession.Queries(entries, [year], 2);
+        if (year is < 2016 or > 2100)
+            throw new ArgumentException("Choose a funding year between 2016 and 2100.");
         var now = clock?.Invoke() ?? DateTimeOffset.Now;
-        var prior = store.StartCheck(id, year);
-        // A completed batch survives interruption between writing output and recording success.
-        if (since is null && prior.Pending is { } pending && entries.SequenceEqual(pending.Entries))
+        var validSize = entries.Count > 0 && entries.Count <= maxBen;
+        // Do not initialize a cursor for an invalid list; an already queued batch can still be retried.
+        var prior = store.StartCheck(id, year, validSize);
+        // A persisted batch is complete even if the list was edited after it was queued.
+        // Deliver it first, including when the list is now empty or above the refresh limit.
+        // The transaction still detects concurrent edits and checkpoint changes.
+        if (since is null && prior?.Pending is { } pending)
         {
             ct.ThrowIfCancellationRequested();
             store.FinishCheck(id, year, entries, prior, pending.Next, () => publish(pending.Digest));
             return pending.Digest.Count;
         }
+        if (entries.Count > maxBen)
+            throw new ArgumentException($"List has {entries.Count} BENs, above --max-ben {maxBen}. No partial check was made.");
+        var queries = PortfolioSession.Queries(entries, [year], 2);
+        if (prior is null)
+            throw new InvalidOperationException("Unable to establish watch delivery state.");
         var bens = entries.Select(e => e.Ben).ToHashSet(StringComparer.Ordinal);
         var fresh = prior.RefreshedAt is { } fetched && now >= fetched && now - fetched < TimeSpan.FromHours(2)
             && bens.SetEquals(prior.Confirmed.Keys);
@@ -155,7 +163,8 @@ public sealed class WatchlistChangeReporter(PortfolioSession session, California
             {
                 Name = name
             };
-            foreach (var query in new[] { key, PortfolioStore.FrnKey(key) })
+            // FRN events and Form 471 application events share the Form 471 lookup key.
+            foreach (var query in new[] { key, new LookupKey(entry.Ben, year, FilingForm.Form471) })
             {
                 var changes = store.WatchEvents(query, since is null ? prior.Through : null, through);
                 foreach (var change in Changes(district, query, changes))
@@ -203,7 +212,7 @@ public sealed partial class PortfolioStore
 {
     // Reserve a starting position even on the first attempt. A failed multi-BEN check can then
     // replay already saved events on retry, including events acknowledged in the desktop meanwhile.
-    internal WatchCheckpoint StartCheck(string listId, int year)
+    internal WatchCheckpoint? StartCheck(string listId, int year, bool createIfMissing = true)
     {
         using var db = Open();
         using var tx = db.BeginTransaction();
@@ -211,6 +220,8 @@ public sealed partial class PortfolioStore
             ("$id", listId), ("$year", year));
         if (read.ExecuteScalar() is string json)
             return JsonSerializer.Deserialize<WatchCheckpoint>(json)!;
+        if (!createIfMissing)
+            return null;
         using var position = Command(db, tx, "SELECT COALESCE(MAX(position),0) FROM watch_event_order");
         var start = new WatchCheckpoint((long)position.ExecuteScalar()!, null, [], []);
         using var create = Command(db, tx, "INSERT INTO watch_checks VALUES($id,$year,$payload)",
