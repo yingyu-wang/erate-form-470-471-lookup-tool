@@ -80,7 +80,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Path cli-package -Force | Out-Null
           Copy-Item publish/cli-${{ matrix.rid }}/ERateLookup.Cli.exe cli-package/
-          Copy-Item LICENSE,CONTRIBUTORS.md,THIRD_PARTY_NOTICES.md,RELEASE_NOTES.md cli-package/
+          Copy-Item LICENSE,CONTRIBUTORS.md,THIRD_PARTY_NOTICES.md,RELEASE_NOTES.md,docs/CLI.md,docs/ALERTS.md cli-package/
           Compress-Archive -Path cli-package/* -DestinationPath ERateLookup-Cli-${{ matrix.rid }}.zip
           if ('${{ matrix.rid }}' -eq 'win-x64') {
             & .\cli-package\ERateLookup.Cli.exe --help
@@ -125,7 +125,7 @@ jobs:
           mkdir -p "$stage"
           cp -a "publish/cli-$rid/." "$stage/"
           find "$stage" -name '*.pdb' -delete
-          cp LICENSE CONTRIBUTORS.md THIRD_PARTY_NOTICES.md RELEASE_NOTES.md "$stage/"
+          cp LICENSE CONTRIBUTORS.md THIRD_PARTY_NOTICES.md RELEASE_NOTES.md docs/CLI.md docs/ALERTS.md "$stage/"
           chmod 755 "$stage/ERateLookup.Cli"
           find "$stage" -type f -name '*.dylib' -exec chmod 755 {} +
           python3 - "$stage" "ERateLookup-Cli-$rid.zip" <<'PY'
@@ -183,7 +183,7 @@ jobs:
           mkdir -p "$stage"
           cp -a "publish/cli-$rid/." "$stage/"
           find "$stage" -name '*.pdb' -delete
-          cp LICENSE CONTRIBUTORS.md THIRD_PARTY_NOTICES.md RELEASE_NOTES.md "$stage/"
+          cp LICENSE CONTRIBUTORS.md THIRD_PARTY_NOTICES.md RELEASE_NOTES.md docs/CLI.md docs/ALERTS.md "$stage/"
           chmod 755 "$stage/ERateLookup.Cli"
           archive="ERateLookup-Cli-$rid.tar.gz"
           tar -C cli-package -czf "$archive" "ERateLookup-Cli-$rid"

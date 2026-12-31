@@ -4,7 +4,7 @@
 
 A portable C#/.NET 10 desktop tool with an Android development preview for finding published certified E-rate Form 470 and Form 471 applications by BEN and funding year. Windows uses Windows Forms; macOS and Linux use Avalonia. All platforms share the lookup, export, budget, and SQLite code.
 
-**Source version 1.2.0 · MIT license · Windows x64/ARM64, macOS Arm64/x64, Linux x64/ARM64, and Android preview**
+**Source version 1.3.0 · MIT license · Windows x64/ARM64, macOS Arm64/x64, Linux x64/ARM64, and Android preview**
 
 Release packages are unsigned by design.
 
@@ -61,6 +61,14 @@ See the [complete Android installation, update, troubleshooting, and USB guide](
 - Use bundled seed data to create the local SQLite database without an initial download.
 
 Successful filing queries are cached for two hours by **BEN + funding year + form type**. Each successful query replaces only its own cache entry. Directory and budget snapshots refresh separately when at least 24 hours old, retaining existing records if refresh fails. USAC query failures are shown as errors rather than reported as no filings.
+
+## Watchlist alerts and provider intelligence in v1.3.0
+
+- **Daily change alerts:** save BENs in a named watchlist, select one funding year and choose **Copy scheduled-check command** in the desktop app. Run the CLI on the same machine as the same user, then configure your operating system's scheduler for one daily check. The digest includes newly observed filings/revisions, FRN status changes, upcoming allowable contract dates and newly confirmed California C2 balances. Text, CSV and JSON are supported; a separate delivery checkpoint does not acknowledge GUI unread changes. See [daily alerts and scheduling instructions](docs/ALERTS.md).
+- **Provider (SPIN) lookup:** open the new view from **Saved BENs / Watchlists**. Search a nine-digit SPIN or a provider-name substring, choose the matching SPIN, and inspect annual requested funding, distinct BENs, service categories, contracts expiring within 12 months and FRN details. California and five funding years are the default; use state **ALL** for explicit nationwide coverage. Apply filters, export the current filtered table to CSV/Excel, or navigate between BEN competitive history and SPIN history using the row links. See [provider lookup and desktop navigation](docs/PORTFOLIO_GUIDE.md#provider-spin-lookup).
+- The CLI also supports `--spin` and `--provider`; see [CLI options](docs/CLI.md). No account, background service, hosted notifications or app-sent email is introduced. The Android preview retains the existing views; new provider and scheduling UI is desktop-only for v1.3.0.
+
+Provider history uses published applicant-reported FRN Status data, not a bid tabulation or independently confirmed award. Missing amounts stay unknown; the funded-request proxy is not an FCDL commitment. Every exported provider row includes the USAC source, coverage timestamp and interpretation.
 
 ## Competitive intelligence in v1.2.0
 

@@ -265,3 +265,19 @@ GitHub CI compiles the supported architectures, runs shared checks, verifies the
 Android APK, and launch-checks Linux. Interactive desktop and physical Android
 checks still need to be recorded before a final release. See the repository's
 v1.0.2 validation document for that checklist.
+
+
+## Provider (SPIN) lookup
+
+Available in the Windows, macOS and Linux desktop apps. Open **Saved BENs / Watchlists → Provider (SPIN) lookup**; no watchlist selection is required.
+
+1. Enter a nine-digit SPIN or at least two characters of a provider name. Start with the default **CA** and five funding years, or choose a year/range and applicant state; explicitly set state to **ALL** for nationwide. Click **Search**. A name search returns distinct SPINs and their published name variants; select a candidate and click **Open selected SPIN**. The exact SPIN search loads history directly.
+2. Review the published count, scope and coverage timestamps. Use **By BEN**, **Funding by year**, **By service**, **Expiring within 12 months** or **FRN details**; apply service, funding status and identifier filters. Page through results rather than loading every row into the UI. A successful empty result is distinct from a failed query.
+3. In a BEN view, open the selected BEN's competitive history or drill down to its FRNs; from a provider row in BEN competitive intelligence, choose **Open selected SPIN** (Windows) or **Open SPIN provider history** (macOS/Linux). Source links open the published USAC records. Opening a BEN does not save it to a watchlist.
+4. Export the full currently displayed filtered table (all pages) to CSV or Excel. Source and coverage are included on each row; empty amounts are unknown, not zero.
+
+The source is FRN Status, and the SPIN identifies the service provider, not the applicant. Funded-request amounts are a proxy, not confirmed commitments, purchase prices or bid rankings. A contract date identifies a possible sales opportunity, not a verified procurement deadline. No provider equipment line-item view, Android provider screen, or hosted polling is provided in this release.
+
+### Copy scheduled-check command
+
+Select a saved watchlist and one funding year, then click **Copy scheduled-check command**. Paste it in PowerShell or your macOS/Linux shell after adding the installed CLI executable to PATH. See [daily alerts](ALERTS.md) for exit codes, digest file options, and daily scheduler configuration. Desktop unread changes remain independent of CLI delivery.

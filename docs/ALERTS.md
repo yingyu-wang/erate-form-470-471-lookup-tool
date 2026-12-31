@@ -2,6 +2,8 @@
 
 Save at least one BEN under **Saved BENs / Watchlists**. Give the list a unique name. Run the CLI on the same machine, as the same desktop user. Watchlists are local and do not sync. The GUI can stay closed. The application does not install a service, send mail or store SMTP credentials.
 
+Desktop users can select the saved list and a single year, then choose **Copy scheduled-check command**. The copied command assumes the matching CLI executable is on PATH; otherwise substitute its full path. The command uses stdout unless you add `--output`. It does not install or run any scheduler. A name containing an apostrophe is quoted for PowerShell on Windows or a POSIX shell on macOS/Linux.
+
 USAC publishes data in batches. **Schedule one daily check.** A successful list refresh is reused for two hours. California directory and budget data refresh after 24 hours. A large list can take a while because the CLI paces filing queries and checks both forms, revisions and FRNs. At 100 BENs it prints a warning. Use `--max-ben` to reject an unexpectedly large list before downloading anything. The default upper bound is 500. No list is silently truncated.
 
 ```sh
