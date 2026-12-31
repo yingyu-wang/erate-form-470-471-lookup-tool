@@ -23,7 +23,7 @@ public sealed record SavedLookup(LookupKey Key, DateTimeOffset ObservedAt, long 
 public sealed record SavedChange(long Sequence, FilingChange Change, DateTimeOffset ObservedAt);
 
 /// <summary>Durable user data, separate from the disposable HTTP query cache.</summary>
-public sealed class PortfolioStore
+public sealed partial class PortfolioStore
 {
     readonly string connectionString;
     readonly Func<DateTimeOffset> clock;
@@ -115,6 +115,13 @@ public sealed class PortfolioStore
                 """);
             migration.ExecuteNonQuery();
         }
+        // Optional delivery state. Existing v4 clients can still use the same portfolio.
+        using var checks = Command(db, tx, """
+            CREATE TABLE IF NOT EXISTS watch_checks(
+                list_id TEXT NOT NULL REFERENCES watchlists(id) ON DELETE CASCADE,
+                year INTEGER NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(list_id,year));
+            """);
+        checks.ExecuteNonQuery();
         tx.Commit();
     }
     SqliteConnection Open()
@@ -369,7 +376,7 @@ public sealed class PortfolioStore
     {
         using var db = Open();
         using var tx = db.BeginTransaction();
-        using var c = Command(db, tx, "UPDATE sequence SET value=value+1,cleared_through=value+1; DELETE FROM snapshots; DELETE FROM change_events; DELETE FROM lookup_outcomes; DELETE FROM frn_snapshots; DELETE FROM frn_observations; DELETE FROM form470_revisions;");
+        using var c = Command(db, tx, "UPDATE sequence SET value=value+1,cleared_through=value+1; DELETE FROM snapshots; DELETE FROM change_events; DELETE FROM lookup_outcomes; DELETE FROM frn_snapshots; DELETE FROM frn_observations; DELETE FROM form470_revisions; DELETE FROM watch_checks;");
         c.ExecuteNonQuery();
         tx.Commit();
     }

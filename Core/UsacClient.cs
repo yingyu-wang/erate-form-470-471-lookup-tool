@@ -383,10 +383,10 @@ public sealed partial class UsacClient : IDisposable
             }
         }
 
-        if (!complete)
+        if (!complete || all.Count != count)
         {
             await ForgetCacheAsync(pageKeys, ct).ConfigureAwait(false);
-            throw new InvalidOperationException(ResultLimitMessage);
+            throw new InvalidOperationException(complete ? "USAC returned an incomplete page set. Retry the lookup." : ResultLimitMessage);
         }
 
         string after;
@@ -448,7 +448,7 @@ public sealed partial class UsacClient : IDisposable
             if (!DateTimeOffset.TryParse(reader.GetString(0), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var cachedFetched))
                 return null;
             var age = clock() - cachedFetched;
-            if (age < TimeSpan.Zero || age >= ttl)
+            if (age < TimeSpan.Zero || age >= CacheLifetime(hash))
                 return null;
             try
             {
@@ -486,6 +486,9 @@ public sealed partial class UsacClient : IDisposable
         }
     }
 
+    TimeSpan CacheLifetime(string key) =>
+        key.StartsWith("provider-names:", StringComparison.Ordinal) ? TimeSpan.FromDays(1) : ttl;
+
     void PruneExpired()
     {
         var now = clock();
@@ -498,7 +501,7 @@ public sealed partial class UsacClient : IDisposable
             {
                 var key = reader.GetString(0);
                 var raw = reader.GetString(1);
-                if (!DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var fetched) || now - fetched >= ttl)
+                if (!DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var fetched) || now - fetched >= CacheLifetime(key))
                     expired.Add(key);
             }
         }
@@ -624,10 +627,10 @@ public sealed partial class UsacClient : IDisposable
             }
         }
 
-        if (!complete)
+        if (!complete || all.Count != count)
         {
             await ForgetCacheAsync(pageKeys, ct).ConfigureAwait(false);
-            throw new InvalidOperationException(ResultLimitMessage);
+            throw new InvalidOperationException(complete ? "USAC returned an incomplete page set. Retry the lookup." : ResultLimitMessage);
         }
 
         string after;
@@ -816,10 +819,10 @@ public sealed partial class UsacClient : IDisposable
             }
         }
 
-        if (!complete)
+        if (!complete || all.Count != count)
         {
             await ForgetCacheAsync(pageKeys, ct).ConfigureAwait(false);
-            throw new InvalidOperationException(ResultLimitMessage);
+            throw new InvalidOperationException(complete ? "USAC returned an incomplete page set. Retry the lookup." : ResultLimitMessage);
         }
 
         string after;
