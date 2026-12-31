@@ -162,7 +162,7 @@ public static partial class CliCommand
                     DataExporter.WriteCsv(writer, data.Prepend(header), ct);
                 else
                     foreach (var row in data)
-                        writer.WriteLine(string.Join(" | ", row.Select(cell => cell.ReplaceLineEndings(" "))));
+                        writer.WriteLine(string.Join(" | ", row.Select(PrintableCell)));
             }
         }, ct);
     }
@@ -184,9 +184,13 @@ public static partial class CliCommand
             else if (format == "csv")
                 DataExporter.WriteCsv(writer, rows, ct);
             else
-                writer.Write(RenderTable(rows));
+                writer.Write(RenderTable(rows.Select(row => row.Select(PrintableCell).ToArray()).ToList()));
         }, ct);
     }
+
+    // Human-readable output is a single printable line per cell. Preserve structured export values.
+    static string PrintableCell(string cell) =>
+        new(cell.ReplaceLineEndings(" ").Select(c => char.IsControl(c) ? ' ' : c).ToArray());
 
     // A failed scheduled write must preserve the preceding file and leave the check pending.
     static void WriteText(string? path, TextWriter stdout, string format, Action<TextWriter> write, CancellationToken ct)

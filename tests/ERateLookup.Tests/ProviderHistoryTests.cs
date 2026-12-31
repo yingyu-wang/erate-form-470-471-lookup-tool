@@ -126,6 +126,22 @@ public sealed class ProviderHistoryTests : IDisposable
     }
 
     [Fact]
+    public async Task StaleHistoryWriteCannotReplaceNewerRevisionAcrossClients()
+    {
+        var handler = new Handler { Revision = 124 };
+        using var http = new HttpClient(handler);
+        using var newer = new UsacClient(http, dir);
+        using var older = new UsacClient(http, dir);
+        var expected = Assert.Single(await newer.GetProviderHistoryAsync(Spin, scope, true));
+        handler.Revision = 123;
+        var stale = Assert.Single(await older.GetProviderHistoryAsync(Spin, scope, true));
+        Assert.NotEqual(expected.Requests[0].Applicant, stale.Requests[0].Applicant);
+        var cached = Assert.Single(await newer.GetProviderHistoryAsync(Spin, scope));
+        Assert.True(cached.FromCache);
+        Assert.Equal(expected.Requests, cached.Requests);
+    }
+
+    [Fact]
     public async Task StaleHistoryCannotReplaceNewerRevisionAcrossClients()
     {
         var handler = new Handler { Revision = 124, Count = 2 };
@@ -176,7 +192,7 @@ public sealed class ProviderHistoryTests : IDisposable
                         {
                             provider_spin = ReturnedSpin,
                             billed_entity_number = "144027",
-                            billed_entity_name = "District",
+                            billed_entity_name = Revision == 124 ? "New District" : "District",
                             funding_year = "2026",
                             form_version = "Current",
                             billed_entity_state = "CA",
