@@ -26,26 +26,22 @@ public static class ProviderDesktopLookup
             ? row[index] : null;
     }
 
-    public static CompetitiveTable Table(ProviderDashboard dashboard, ProviderView view, string? service, string? status, string? identifier)
+    public static ProviderTableSource Source(ProviderDashboard dashboard, ProviderView view, string? service, string? status, string? identifier) =>
+        dashboard.Source(view, DateOnly.FromDateTime(DateTime.Today), service, status, identifier);
+
+    public static CompetitiveTable Table(ProviderDashboard dashboard, ProviderView view, string? service, string? status, string? identifier) =>
+        Source(dashboard, view, service, status, identifier).All();
+
+    public static bool CandidateMatches(string? searched, string? current, ProviderScope? searchedScope, ProviderScope currentScope) =>
+        searchedScope == currentScope && !string.IsNullOrWhiteSpace(searched) &&
+        string.Equals(searched.Trim(), current?.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    // The save picker receives a single explicit format; reject a mismatched filename rather
+    // than silently writing a different file or overwriting a path not approved by the user.
+    public static string ValidateExportPath(string path, string extension)
     {
-        var table = dashboard.Table(dashboard.Filter(DateOnly.FromDateTime(DateTime.Today), service, status), view);
-        var term = identifier?.Trim();
-        if (string.IsNullOrEmpty(term))
-            return table;
-        // Filter actual identifiers, not the source URL, coverage timestamp, or interpretation text.
-        if (term.StartsWith("BEN:", StringComparison.OrdinalIgnoreCase))
-        {
-            var ben = term[4..].Trim();
-            return table with
-            {
-                Rows = table.Rows.Where(r => Cell(table, r, "BEN") == ben).ToList()
-            };
-        }
-        string[] fields = ["BEN", "FY", "Form 471", "FRN", "SPIN"];
-        return table with
-        {
-            Rows = table.Rows.Where(r => fields.Any(f =>
-            Cell(table, r, f)?.Contains(term, StringComparison.OrdinalIgnoreCase) == true)).ToList()
-        };
+        if (!string.Equals(Path.GetExtension(path), extension, StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException($"Choose a filename ending in {extension}.");
+        return path;
     }
 }

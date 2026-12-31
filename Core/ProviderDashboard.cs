@@ -7,6 +7,24 @@ public enum ProviderView
     Applicants, Years, Services, Expiring, Requests
 }
 
+/// <summary>A filtered, indexed source; display formatting is deferred until a page or explicit export is requested.</summary>
+public sealed class ProviderTableSource(string[] columns, int count, Func<int, string[]> row)
+{
+    public int Count => count;
+    public CompetitiveTable Slice(int offset, int length) => new(columns,
+        Enumerable.Range(offset, Math.Clamp(length, 0, Count - offset)).Select(row).ToList());
+    public CompetitiveTable All() => Slice(0, Count);
+    public IReadOnlyList<string[]> RowsWithHeader => new ExportRows(columns, count, row);
+
+    sealed class ExportRows(string[] header, int count, Func<int, string[]> row) : IReadOnlyList<string[]>
+    {
+        public int Count => count + 1;
+        public string[] this[int index] => index == 0 ? header : row(index - 1);
+        public IEnumerator<string[]> GetEnumerator() => Enumerable.Range(0, Count).Select(i => this[i]).GetEnumerator();
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+}
+
 /// <summary>Shared, filtered views. Keep FRN amounts at FRN granularity even when opening equipment.</summary>
 public sealed class ProviderDashboard(string spin, ProviderScope scope, IReadOnlyList<ProviderYear> history)
 {
@@ -27,21 +45,51 @@ public sealed class ProviderDashboard(string spin, ProviderScope scope, IReadOnl
     static string Money(decimal? amount) => amount?.ToString("0.00", CultureInfo.InvariantCulture) ?? "";
     static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
 
-    public CompetitiveTable Table(ProviderReport report, ProviderView view)
+    public CompetitiveTable Table(ProviderReport report, ProviderView view) => Source(report, view, null).All();
+
+    public ProviderTableSource Source(ProviderView view, DateOnly today, string? service, string? status, string? identifier)
     {
         if (view is ProviderView.Requests or ProviderView.Expiring)
         {
-            var rows = view == ProviderView.Expiring ? report.Expiring : report.Requests;
-            return new(["BEN", "Applicant", "State", "FY", "Form 471", "FRN", "Provider", "SPIN", "Service", "Status",
-                "Form 470", "Award date", "Contract end", "Pre-discount costs", "Requested funding", "Funded-request proxy", "Disbursed",
-                "Source", "Coverage UTC", "Interpretation"],
-                rows.Select(r => new[] { r.Ben, r.Applicant, r.State, r.Year, r.Application, r.Frn, r.Provider, r.Spin,
-                    r.ServiceType, r.Status, r.Form470, UsacTimestamps.CalendarDate(r.ContractAwardDate), UsacTimestamps.CalendarDate(r.ContractEndDate),
-                    r.PreDiscountCost, r.FundingRequest, string.Equals(r.Status, "Funded", StringComparison.OrdinalIgnoreCase) ? r.FundingRequest : "",
-                    r.Disbursement, UsacSources.FundingRequest(r.Frn, r.Application), stamps[r.Year], Disclaimer }
-                    .Select(cell => cell ?? "").ToArray()).ToList());
+            var rows = ProviderAnalytics.FilterRequests(history, service, status);
+            if (view == ProviderView.Expiring)
+                rows = ProviderAnalytics.ExpiringRequests(rows, today);
+            return RequestSource(rows, identifier);
         }
+        return Source(Filter(today, service, status), view, identifier);
+    }
 
+    static ProviderTableSource Indexed<T>(string[] columns, IReadOnlyList<T> records, Func<T, string[]> format) =>
+        new(columns, records.Count, index => format(records[index]));
+
+    static bool IdentifierMatches(string? term, string? ben, string? year, string? application, string? frn, string? providerSpin)
+    {
+        term = term?.Trim();
+        if (string.IsNullOrEmpty(term))
+            return true;
+        if (term.StartsWith("BEN:", StringComparison.OrdinalIgnoreCase))
+            return ben == term[4..].Trim();
+        return new[] { ben, year, application, frn, providerSpin }.Any(value =>
+            value?.Contains(term, StringComparison.OrdinalIgnoreCase) == true);
+    }
+
+    ProviderTableSource RequestSource(IReadOnlyList<CompetitiveFrn> requests, string? identifier)
+    {
+        var rows = string.IsNullOrWhiteSpace(identifier) ? requests : requests.Where(r =>
+            IdentifierMatches(identifier, r.Ben, r.Year, r.Application, r.Frn, r.Spin)).ToList();
+        return Indexed(["BEN", "Applicant", "State", "FY", "Form 471", "FRN", "Provider", "SPIN", "Service", "Status",
+            "Form 470", "Award date", "Contract end", "Pre-discount costs", "Requested funding", "Funded-request proxy", "Disbursed",
+            "Source", "Coverage UTC", "Interpretation"], rows, r => new[] { r.Ben, r.Applicant, r.State, r.Year, r.Application, r.Frn, r.Provider, r.Spin,
+                r.ServiceType, r.Status, r.Form470, UsacTimestamps.CalendarDate(r.ContractAwardDate), UsacTimestamps.CalendarDate(r.ContractEndDate),
+                r.PreDiscountCost, r.FundingRequest, string.Equals(r.Status, "Funded", StringComparison.OrdinalIgnoreCase) ? r.FundingRequest : "",
+                r.Disbursement, UsacSources.FundingRequest(r.Frn, r.Application), stamps[r.Year], Disclaimer }
+                .Select(cell => cell ?? "").ToArray());
+    }
+
+    ProviderTableSource Source(ProviderReport report, ProviderView view, string? identifier)
+    {
+        if (view is ProviderView.Requests or ProviderView.Expiring)
+            return RequestSource(view == ProviderView.Expiring ? report.Expiring : report.Requests, identifier);
         var (label, groups) = view switch
         {
             ProviderView.Applicants => ("BEN", report.Applicants),
@@ -49,25 +97,31 @@ public sealed class ProviderDashboard(string spin, ProviderScope scope, IReadOnl
             ProviderView.Services => ("Service", report.Services),
             _ => throw new ArgumentOutOfRangeException(nameof(view))
         };
+        var filtered = string.IsNullOrWhiteSpace(identifier) ? groups : groups.Where(g => IdentifierMatches(identifier,
+            view == ProviderView.Applicants ? g.Key : null, view == ProviderView.Years ? g.Key : null, null, null, spin)).ToList();
         string[] extra = view == ProviderView.Applicants ? ["Applicant"] : [];
         var source = UsacSources.Record(UsacSources.FundingRequestDataset, "epc_organization_id", spin);
-        var table = new List<string[]>();
-        foreach (var item in groups)
+        return Indexed([label, .. extra, "SPIN", "Distinct BENs", "FRNs", "Funded FRNs", "Requested funding",
+            "Funded-request proxy", "Disbursed", "Missing request amounts", "Source", "Coverage UTC", "Interpretation"], filtered, item =>
         {
             var t = item.Totals;
             string[] name = view == ProviderView.Applicants ? [item.Name] : [];
-            table.Add([item.Key, .. name, spin, Number(item.DistinctBens), Number(t.Requests), Number(t.FundedRequests),
+            return [item.Key, .. name, spin, Number(item.DistinctBens), Number(t.Requests), Number(t.FundedRequests),
                 Money(t.RequestedFunding), Money(t.FundedRequestProxy), Money(t.Disbursed), Number(t.MissingFundingRequests),
-                source, view == ProviderView.Years ? stamps[item.Key] : Coverage, Disclaimer]);
-        }
-        return new([label, .. extra, "SPIN", "Distinct BENs", "FRNs", "Funded FRNs", "Requested funding",
-            "Funded-request proxy", "Disbursed", "Missing request amounts", "Source", "Coverage UTC", "Interpretation"], table);
+                source, view == ProviderView.Years ? stamps[item.Key] : Coverage, Disclaimer];
+        });
     }
 
     public static void Export(string path, CompetitiveTable table, CancellationToken ct = default)
     {
-        var rows = new List<string[]> { table.Columns };
-        rows.AddRange(table.Rows);
+        ExportRows(path, new ProviderTableSource(table.Columns, table.Rows.Count, i => table.Rows[i]).RowsWithHeader, ct);
+    }
+
+    public static void Export(string path, ProviderTableSource source, CancellationToken ct = default) =>
+        ExportRows(path, source.RowsWithHeader, ct);
+
+    static void ExportRows(string path, IReadOnlyList<string[]> rows, CancellationToken ct)
+    {
         switch (Path.GetExtension(path).ToLowerInvariant())
         {
             case ".csv":

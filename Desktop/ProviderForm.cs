@@ -47,6 +47,8 @@ public sealed class ProviderForm : Form
     readonly Button previous = new() { Text = "Previous", AutoSize = true }, next = new() { Text = "Next", AutoSize = true };
     ProviderDashboard? dashboard;
     ProviderScope? candidateScope;
+    string? candidateTerm;
+    ProviderTableSource? source;
     CompetitiveTable? table;
     CancellationTokenSource? operation;
     int page;
@@ -74,13 +76,13 @@ public sealed class ProviderForm : Form
         layout.Controls.Add(Row(candidates, Action("Open selected SPIN", LoadCandidateAsync)), 0, 2);
         layout.Controls.Add(coverage, 0, 3); coverage.Text = ProviderDashboard.Disclaimer;
         views.Items.AddRange(ProviderDashboard.Views); views.SelectedIndex = 0;
-        layout.Controls.Add(Row(views, service, fundingStatus, identifier, Action("Apply filters", () => Do(() => Render(0))),
-            Action("FRN details for selected BEN", () => Do(DrillDown)), Action("Open BEN history", OpenBenAsync),
+        layout.Controls.Add(Row(views, service, fundingStatus, identifier, Action("Apply filters", RefreshViewAsync),
+            Action("FRN details for selected BEN", DrillDownAsync), Action("Open BEN history", OpenBenAsync),
             Action("Export filtered CSV / Excel", ExportAsync)), 0, 4);
         layout.Controls.Add(grid, 0, 5);
         layout.Controls.Add(Row(previous, next, status), 0, 6);
         gated.AddRange([query, years, state, refresh, candidates, views, service, fundingStatus, identifier, previous, next]);
-        views.SelectedIndexChanged += (_, _) => Render(0);
+        views.SelectedIndexChanged += async (_, _) => await Run(RefreshViewAsync);
         previous.Click += (_, _) => Render(page - 1); next.Click += (_, _) => Render(page + 1);
         grid.CellDoubleClick += async (_, e) =>
         {
@@ -110,49 +112,65 @@ public sealed class ProviderForm : Form
     }
     async Task SearchAsync()
     {
-        var term = query.Text.Trim(); var scope = Scope(); candidateScope = null; candidates.DataSource = null;
-        dashboard = null; Render(0); coverage.Text = ProviderDashboard.Disclaimer;
+        var term = query.Text.Trim(); var scope = Scope(); candidateScope = null; candidateTerm = null; candidates.DataSource = null;
+        dashboard = null; source = null; Render(0); coverage.Text = ProviderDashboard.Disclaimer;
         status.Text = "Searching provider history…";
         if (UsacClient.IsSpin(term)) { await LoadAsync(term, scope); return; }
         if (term.Length == 0 || term.All(char.IsAsciiDigit)) throw new ArgumentException("Enter a nine-digit SPIN or at least two characters of a provider name.");
         var result = await session.FindProvidersAsync(term, scope, refresh.Checked, operation!.Token);
         if (IsDisposed || operation!.IsCancellationRequested) return;
-        candidateScope = scope; candidates.DataSource = result.Data;
+        candidateScope = scope; candidateTerm = term; candidates.DataSource = result.Data;
         status.Text = result.Data.Count == 0 ? "No matching provider names in this scope." : $"{result.Data.Count} distinct SPIN(s); select a provider and open it.";
     }
     async Task LoadCandidateAsync()
     {
-        if (candidates.SelectedItem is not ProviderCandidate candidate || candidateScope is null || Scope() != candidateScope)
-            throw new InvalidOperationException("Search names again for the selected scope, then choose a SPIN.");
+        if (candidates.SelectedItem is not ProviderCandidate candidate || candidateScope is null || !ProviderDesktopLookup.CandidateMatches(candidateTerm, query.Text, candidateScope, Scope()))
+            throw new InvalidOperationException("Search names again after changing the name or scope, then choose a SPIN.");
         await LoadAsync(candidate.Spin, candidateScope);
     }
     async Task LoadAsync(string spin, ProviderScope scope)
     {
-        dashboard = null; Render(0); status.Text = "Loading complete FRN history…";
+        dashboard = null; source = null; Render(0); status.Text = "Loading complete FRN history…";
         var loaded = await session.ProviderHistoryAsync(spin, scope, refresh.Checked, operation!.Token);
         if (IsDisposed || operation!.IsCancellationRequested) return;
         dashboard = loaded; coverage.Text = $"{loaded.ProviderName} · SPIN {loaded.Spin} · {loaded.Scope.State} · {loaded.Count} FRNs\n{loaded.Coverage}\n{ProviderDashboard.Disclaimer}";
+        await RefreshViewAsync();
+    }
+    async Task RefreshViewAsync()
+    {
+        if (dashboard is null) { source = null; Render(0); return; }
+        var loaded = dashboard;
+        var view = (ProviderView)Math.Max(0, views.SelectedIndex);
+        var serviceFilter = service.Text; var statusFilter = fundingStatus.Text; var idFilter = identifier.Text;
+        var token = operation?.Token ?? CancellationToken.None;
+        source = null;
+        Render(0);
+        status.Text = "Preparing filtered history…";
+        var prepared = await Task.Run(() => ProviderDesktopLookup.Source(loaded, view, serviceFilter, statusFilter, idFilter), token);
+        token.ThrowIfCancellationRequested();
+        if (IsDisposed) return;
+        source = prepared;
         Render(0);
     }
     void Render(int requested)
     {
         grid.Rows.Clear(); grid.Columns.Clear(); table = null;
-        if (dashboard is not null)
+        if (source is not null)
         {
-            table = ProviderDesktopLookup.Table(dashboard, (ProviderView)Math.Max(0, views.SelectedIndex), service.Text, fundingStatus.Text, identifier.Text);
+            page = Math.Clamp(requested, 0, Math.Max(0, (source.Count - 1) / PageSize));
+            table = source.Slice(page * PageSize, PageSize);
             foreach (var c in table.Columns) grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = c, SortMode = DataGridViewColumnSortMode.NotSortable });
-            page = Math.Clamp(requested, 0, Math.Max(0, (table.Rows.Count - 1) / PageSize));
-            foreach (var row in table.Rows.Skip(page * PageSize).Take(PageSize)) { var i = grid.Rows.Add(row.Cast<object>().ToArray()); grid.Rows[i].Tag = row; }
-            status.Text = $"{table.Rows.Count} records · page {page + 1}/{Math.Max(1, (table.Rows.Count + PageSize - 1) / PageSize)} · blank amounts are unknown";
+            foreach (var row in table.Rows) { var i = grid.Rows.Add(row.Cast<object>().ToArray()); grid.Rows[i].Tag = row; }
+            status.Text = $"{source.Count} records · page {page + 1}/{Math.Max(1, (source.Count + PageSize - 1) / PageSize)} · blank amounts are unknown";
         }
         else { page = 0; status.Text = "Enter a provider name or SPIN."; }
         UpdatePager();
     }
-    void UpdatePager() { previous.Enabled = operation is null && page > 0; next.Enabled = operation is null && table is not null && (page + 1) * PageSize < table.Rows.Count; }
+    void UpdatePager() { previous.Enabled = operation is null && page > 0; next.Enabled = operation is null && source is not null && (page + 1) * PageSize < source.Count; }
     string[]? SelectedRow() => grid.CurrentRow?.Tag as string[];
     string SelectedBen() => table is not null && ProviderDesktopLookup.Cell(table, SelectedRow(), "BEN") is { } ben && ben.All(char.IsAsciiDigit) ? ben
         : throw new InvalidOperationException("Select a BEN row in By BEN, expiring contracts or FRN details.");
-    void DrillDown() { var ben = SelectedBen(); identifier.Text = "BEN:" + ben; views.SelectedIndex = (int)ProviderView.Requests; Render(0); }
+    async Task DrillDownAsync() { var ben = SelectedBen(); identifier.Text = "BEN:" + ben; views.SelectedIndex = (int)ProviderView.Requests; await RefreshViewAsync(); }
     async Task OpenBenAsync()
     {
         if (dashboard is null) throw new InvalidOperationException("Load provider history first.");
@@ -164,12 +182,12 @@ public sealed class ProviderForm : Form
     }
     async Task ExportAsync()
     {
-        if (dashboard is null || table is null) throw new InvalidOperationException("Load provider history first.");
-        var snapshot = table;
+        if (dashboard is null || source is null) throw new InvalidOperationException("Load provider history first.");
+        var snapshot = source;
         using var picker = new SaveFileDialog { FileName = $"Provider-{dashboard.Spin}.xlsx", Filter = "Excel (*.xlsx)|*.xlsx|CSV (*.csv)|*.csv" };
         if (picker.ShowDialog(this) != DialogResult.OK) return;
         var path = DataExporter.ApplySaveFilterExtension(picker.FileName, picker.FilterIndex, ".xlsx", ".csv");
         await Task.Run(() => ProviderDashboard.Export(path, snapshot, operation!.Token), operation!.Token);
-        if (!IsDisposed) status.Text = $"Exported {snapshot.Rows.Count} filtered records.";
+        if (!IsDisposed) status.Text = $"Exported {snapshot.Count} filtered records.";
     }
 }

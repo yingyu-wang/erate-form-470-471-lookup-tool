@@ -36,6 +36,8 @@ public sealed class ProviderWindow : Window
     readonly List<Control> gated = [];
     ProviderDashboard? dashboard;
     ProviderScope? candidateScope;
+    string? candidateTerm;
+    ProviderTableSource? source;
     CompetitiveTable? table;
     CancellationTokenSource? operation;
     bool closed;
@@ -61,11 +63,11 @@ public sealed class ProviderWindow : Window
             Action("Search", SearchAsync), Action("Cancel", () => Do(() => operation?.Cancel()), false)), 1);
         Add(Row(candidates, Action("Open selected SPIN", LoadCandidateAsync)), 2);
         Add(coverage, 3);
-        Add(Row(views, service, fundingStatus, identifier, Action("Apply filters", () => Do(() => Render(0))),
-            Action("Export filtered CSV / Excel", ExportAsync)), 4);
+        Add(Row(views, service, fundingStatus, identifier, Action("Apply filters", RefreshViewAsync),
+            Action("Export filtered CSV", () => ExportAsync(".csv")), Action("Export filtered Excel", () => ExportAsync(".xlsx"))), 4);
         viewer.Content = results; Add(viewer, 5); Add(Row(previous, next, status), 6);
         gated.AddRange([query, years, state, refresh, candidates, views, service, fundingStatus, identifier, previous, next, results]);
-        views.SelectionChanged += (_, _) => Render(0);
+        views.SelectionChanged += async (_, _) => await Run(RefreshViewAsync);
         previous.Click += (_, _) => Render(page - 1); next.Click += (_, _) => Render(page + 1);
         Closed += (_, _) => { closed = true; operation?.Cancel(); };
         if (initialSpin is not null) Opened += async (_, _) => await Run(SearchAsync);
@@ -89,38 +91,55 @@ public sealed class ProviderWindow : Window
     }
     async Task SearchAsync()
     {
-        var term = (query.Text ?? "").Trim(); var scope = Scope(); candidates.ItemsSource = null; candidateScope = null;
-        dashboard = null; Render(0); coverage.Text = ProviderDashboard.Disclaimer;
+        var term = (query.Text ?? "").Trim(); var scope = Scope(); candidates.ItemsSource = null; candidateScope = null; candidateTerm = null;
+        dashboard = null; source = null; Render(0); coverage.Text = ProviderDashboard.Disclaimer;
         status.Text = "Searching provider history…";
         if (UsacClient.IsSpin(term)) { await LoadAsync(term, scope); return; }
         if (term.Length == 0 || term.All(char.IsAsciiDigit)) throw new ArgumentException("Enter a nine-digit SPIN or at least two characters of a provider name.");
         var result = await session.FindProvidersAsync(term, scope, refresh.IsChecked == true, operation!.Token);
         if (closed || operation!.IsCancellationRequested) return;
-        candidateScope = scope; candidates.ItemsSource = result.Data; candidates.SelectedIndex = result.Data.Count == 0 ? -1 : 0;
+        candidateScope = scope; candidateTerm = term; candidates.ItemsSource = result.Data; candidates.SelectedIndex = result.Data.Count == 0 ? -1 : 0;
         status.Text = result.Data.Count == 0 ? "No matching provider names in this scope." : $"{result.Data.Count} distinct SPIN(s); choose a provider and open it.";
     }
     async Task LoadCandidateAsync()
     {
-        if (candidates.SelectedItem is not ProviderCandidate candidate || candidateScope is null || Scope() != candidateScope)
-            throw new InvalidOperationException("Search names again for the selected scope, then choose a SPIN.");
+        if (candidates.SelectedItem is not ProviderCandidate candidate || candidateScope is null || !ProviderDesktopLookup.CandidateMatches(candidateTerm, query.Text, candidateScope, Scope()))
+            throw new InvalidOperationException("Search names again after changing the name or scope, then choose a SPIN.");
         await LoadAsync(candidate.Spin, candidateScope);
     }
     async Task LoadAsync(string spin, ProviderScope scope)
     {
-        dashboard = null; Render(0); status.Text = "Loading complete FRN history…";
+        dashboard = null; source = null; Render(0); status.Text = "Loading complete FRN history…";
         var loaded = await session.ProviderHistoryAsync(spin, scope, refresh.IsChecked == true, operation!.Token);
         if (closed || operation!.IsCancellationRequested) return;
         dashboard = loaded; coverage.Text = $"{loaded.ProviderName} · SPIN {loaded.Spin} · {loaded.Scope.State} · {loaded.Count} FRNs\n{loaded.Coverage}\n{ProviderDashboard.Disclaimer}";
+        await RefreshViewAsync();
+    }
+    async Task RefreshViewAsync()
+    {
+        if (dashboard is null) { source = null; Render(0); return; }
+        var loaded = dashboard;
+        var view = (ProviderView)Math.Max(0, views.SelectedIndex);
+        var serviceFilter = service.Text; var statusFilter = fundingStatus.Text; var idFilter = identifier.Text;
+        var token = operation?.Token ?? CancellationToken.None;
+        source = null;
+        Render(0);
+        status.Text = "Preparing filtered history…";
+        var prepared = await Task.Run(() => ProviderDesktopLookup.Source(loaded, view, serviceFilter, statusFilter, idFilter), token);
+        token.ThrowIfCancellationRequested();
+        if (closed) return;
+        source = prepared;
         Render(0);
     }
     void Render(int requested)
     {
         results.Children.Clear(); table = null;
-        if (dashboard is not null)
+        if (source is not null)
         {
-            table = ProviderDesktopLookup.Table(dashboard, (ProviderView)Math.Max(0, views.SelectedIndex), service.Text, fundingStatus.Text, identifier.Text);
-            page = Math.Clamp(requested, 0, Math.Max(0, (table.Rows.Count - 1) / PageSize)); viewer.Offset = Vector.Zero;
-            foreach (var row in table.Rows.Skip(page * PageSize).Take(PageSize))
+            page = Math.Clamp(requested, 0, Math.Max(0, (source.Count - 1) / PageSize));
+            table = source.Slice(page * PageSize, PageSize);
+            viewer.Offset = Vector.Zero;
+            foreach (var row in table.Rows)
             {
                 var panel = new StackPanel { Spacing = 4 };
                 panel.Children.Add(Label(string.Join("  ·  ", table.Columns.Zip(row, (column, value) => column + ": " + (string.IsNullOrEmpty(value) ? "Unknown" : value)))));
@@ -133,7 +152,7 @@ public sealed class ProviderWindow : Window
                     if (views.SelectedIndex != (int)ProviderView.Requests)
                     {
                         var details = new Button { Content = "FRN details for BEN" };
-                        details.Click += (_, _) => { identifier.Text = "BEN:" + ben; views.SelectedIndex = (int)ProviderView.Requests; Render(0); }; links.Children.Add(details);
+                        details.Click += async (_, _) => await Run(async () => { identifier.Text = "BEN:" + ben; views.SelectedIndex = (int)ProviderView.Requests; await RefreshViewAsync(); }); links.Children.Add(details);
                     }
                 }
                 if (Uri.TryCreate(ProviderDesktopLookup.Cell(table, row, "Source"), UriKind.Absolute, out var uri) && uri.Scheme == "https")
@@ -145,12 +164,12 @@ public sealed class ProviderWindow : Window
                 panel.Children.Add(links);
                 results.Children.Add(new Border { Child = panel, Padding = new(8), BorderThickness = new(0, 0, 0, 1), BorderBrush = Brushes.Gray });
             }
-            status.Text = $"{table.Rows.Count} records · page {page + 1}/{Math.Max(1, (table.Rows.Count + PageSize - 1) / PageSize)} · blank amounts are unknown";
+            status.Text = $"{source.Count} records · page {page + 1}/{Math.Max(1, (source.Count + PageSize - 1) / PageSize)} · blank amounts are unknown";
         }
         else { page = 0; status.Text = "Enter a provider name or SPIN."; }
         UpdatePager();
     }
-    void UpdatePager() { previous.IsEnabled = operation is null && page > 0; next.IsEnabled = operation is null && table is not null && (page + 1) * PageSize < table.Rows.Count; }
+    void UpdatePager() { previous.IsEnabled = operation is null && page > 0; next.IsEnabled = operation is null && source is not null && (page + 1) * PageSize < source.Count; }
     async Task OpenBenAsync(string ben, string name)
     {
         if (dashboard is null) return;
@@ -159,19 +178,21 @@ public sealed class ProviderWindow : Window
         if (!closed && !operation!.IsCancellationRequested) await new CompetitiveWindow(view, session).ShowDialog(this);
         if (!closed) Render(page);
     }
-    async Task ExportAsync()
+    async Task ExportAsync(string extension)
     {
-        if (dashboard is null || table is null) throw new InvalidOperationException("Load provider history first.");
-        var snapshot = table;
+        if (dashboard is null || source is null) throw new InvalidOperationException("Load provider history first.");
+        var snapshot = source;
         using var file = await StorageProvider.SaveFilePickerAsync(new()
         {
             Title = "Export provider history",
-            SuggestedFileName = $"Provider-{dashboard.Spin}.xlsx",
-            FileTypeChoices = [new FilePickerFileType("Excel") { Patterns = ["*.xlsx"] }, new FilePickerFileType("CSV") { Patterns = ["*.csv"] }]
+            SuggestedFileName = $"Provider-{dashboard.Spin}{extension}",
+            DefaultExtension = extension.TrimStart('.'),
+            ShowOverwritePrompt = true,
+            FileTypeChoices = [new FilePickerFileType(extension == ".csv" ? "CSV" : "Excel") { Patterns = ["*" + extension] }]
         });
         if (file is null) return;
-        var path = file.TryGetLocalPath() ?? throw new IOException("Choose a local file.");
+        var path = ProviderDesktopLookup.ValidateExportPath(file.TryGetLocalPath() ?? throw new IOException("Choose a local file."), extension);
         await Task.Run(() => ProviderDashboard.Export(path, snapshot, operation!.Token), operation!.Token);
-        if (!closed) status.Text = $"Exported {snapshot.Rows.Count} filtered records.";
+        if (!closed) status.Text = $"Exported {snapshot.Count} filtered records.";
     }
 }

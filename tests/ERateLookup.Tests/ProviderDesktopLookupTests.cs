@@ -45,6 +45,67 @@ public class ProviderDesktopLookupTests
     }
 
     [Fact]
+    public void LargeSourceFormatsOnlyTheRequestedPageAndStreamsExportRows()
+    {
+        var formatted = 0;
+        var source = new ProviderTableSource(["FRN"], 500_000, i =>
+        {
+            formatted++;
+            return [i.ToString(System.Globalization.CultureInfo.InvariantCulture)];
+        });
+        Assert.Equal(500_000, source.Count);
+        Assert.Equal(0, formatted);
+        var page = source.Slice(150, 50);
+        Assert.Equal(50, page.Rows.Count);
+        Assert.Equal("150", page.Rows[0][0]);
+        Assert.Equal("199", page.Rows[^1][0]);
+        Assert.Equal(50, formatted);
+        Assert.Equal(500_001, source.RowsWithHeader.Count);
+        Assert.Equal("FRN", source.RowsWithHeader[0][0]);
+        Assert.Equal(50, formatted);
+        Assert.Equal("499999", source.RowsWithHeader[^1][0]);
+        Assert.Equal(51, formatted);
+    }
+
+    [Fact]
+    public void FiltersBeforePagingAndKeepsFullExportSource()
+    {
+        var row = new CompetitiveFrn("123", "2026", "A", "1", "Provider", "143004812", "WAN", "Funded", "", "", "", "", "0", "")
+        {
+            Applicant = "School",
+            State = "CA"
+        };
+        var rows = Enumerable.Range(0, 200).Select(i => row with { Ben = i % 2 == 0 ? "123" : "456", Frn = i.ToString() }).ToList();
+        var dashboard = new ProviderDashboard("143004812", new(2026, 2026), [new(2026, rows, DateTimeOffset.UtcNow, false)]);
+        var source = ProviderDesktopLookup.Source(dashboard, ProviderView.Requests, "WAN", "Funded", "BEN:123");
+        Assert.Equal(100, source.Count);
+        var page = source.Slice(50, 10);
+        Assert.Equal(10, page.Rows.Count);
+        Assert.All(page.Rows, r => Assert.Equal("123", r[0]));
+        Assert.Equal("100", page.Rows[0][5]);
+        Assert.Equal(101, source.RowsWithHeader.Count);
+        Assert.Equal("198", source.RowsWithHeader[^1][5]);
+    }
+
+    [Fact]
+    public void EditedNameOrScopeDoesNotMatchCandidateSearch()
+    {
+        var scope = new ProviderScope(2026, 2026, "CA");
+        Assert.True(ProviderDesktopLookup.CandidateMatches("Example", " Example ", scope, scope));
+        Assert.False(ProviderDesktopLookup.CandidateMatches("Example", "Different", scope, scope));
+        Assert.False(ProviderDesktopLookup.CandidateMatches("Example", "Example", scope, scope with { State = "ALL" }));
+        Assert.False(ProviderDesktopLookup.CandidateMatches(null, "Example", scope, scope));
+    }
+
+    [Fact]
+    public void ExplicitExportFormatRejectsMismatchedSavePath()
+    {
+        Assert.Equal("provider.csv", ProviderDesktopLookup.ValidateExportPath("provider.csv", ".csv"));
+        Assert.Throws<ArgumentException>(() => ProviderDesktopLookup.ValidateExportPath("provider.xlsx", ".csv"));
+        Assert.Throws<ArgumentException>(() => ProviderDesktopLookup.ValidateExportPath("provider.csv", ".xlsx"));
+    }
+
+    [Fact]
     public void ExportCancellationPreservesExistingFiles()
     {
         var dir = Directory.CreateTempSubdirectory();
