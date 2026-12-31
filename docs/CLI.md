@@ -5,6 +5,25 @@ terminal. It is a .NET 10 console program in `Cli/`. It does not open the
 Windows Forms, Avalonia, or Android screens. The lookup is read-only. It does
 not create, change, certify, or submit a filing.
 
+## Watchlist alerts and provider lookup in v1.3.0
+
+These commands run independently of `--form`. The existing filing query options and exit codes are unchanged.
+
+```sh
+ERateLookup.Cli --watch --list "Favorites" --fy 2027 --format json --output alerts.json
+ERateLookup.Cli --provider "AT&T" --fy 2022-2026 --state CA
+ERateLookup.Cli --spin 143004812 --fy 2022-2026 --service "Internal Connections" --status Funded --csv --output requests.csv
+ERateLookup.Cli --spin 143004812 --nationwide --json
+```
+
+**Watch.** Choose one local list and one year. The default is the current July–June funding year. Exit 10 indicates changes, 0 a quiet check, 2 a usage error, 3 an unavailable source and 4 another failure. See [daily alert scheduling](ALERTS.md) for the date window, replay limits, list size guard and Windows, macOS and Linux examples.
+
+**Provider.** Use a nine-digit `--spin` or a case-insensitive `--provider` substring of at least two characters. The search groups matching names by SPIN. With one match the CLI loads its FRNs. Multiple matches return a candidate list and exit 0. Choose a specific SPIN to retrieve requests. A syntactically valid ID with no matching records exits 2. Invalid arguments exit 1.
+
+The default is California and five years ending in the current funding year. Supply a single year or an inclusive range with `--fy`, a two-letter `--state` code or `--nationwide`. The scope uses the applicant state on the Current FRN Status record. Service and status are case-insensitive substring filters on FRNs. A provider name match is scoped to geography and years before those filters. The table, CSV, JSON array and Excel workbook each contain one row per matched request or candidate. Use `--format table|csv|json|xlsx` or `--csv`, `--json`, `--xlsx`. Excel requires `--output`. Diagnostics go to stderr.
+
+Coverage timestamps and source URLs travel with the records. Funded-request proxy means requested funding for rows marked Funded. Verify actual awards, commitments and prices separately. Missing amounts stay blank. Never infer a competing bidder's win from a denial. Incomplete or duplicate pages fail the lookup. Narrow very large searches by year or state if a year exceeds 50,000 FRNs.
+
 ## 1.0.6: committed and disbursed amounts
 
 `--frn` reads the public FRN Status dataset `qdmp-ygft`. It does not sign in
