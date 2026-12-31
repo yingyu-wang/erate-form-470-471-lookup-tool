@@ -59,6 +59,12 @@ public sealed class PortfolioSession
         var history = await client.GetCompetitiveHistoryAsync(ben, year, refresh, ct).ConfigureAwait(false);
         return new CompetitiveDashboard(ben, name, history);
     }
+    public Task<QueryResult<List<ProviderCandidate>>> FindProvidersAsync(string name, ProviderScope scope, bool refresh, CancellationToken ct)
+        => client.FindProvidersAsync(name, scope, refresh, ct);
+
+    public async Task<ProviderDashboard> ProviderHistoryAsync(string spin, ProviderScope scope, bool refresh, CancellationToken ct)
+        => new(spin, scope, await client.GetProviderHistoryAsync(spin, scope, refresh, ct).ConfigureAwait(false));
+
     public void ClearView()
     {
         Rows = [];

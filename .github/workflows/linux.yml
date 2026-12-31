@@ -110,6 +110,7 @@ jobs:
           fi
           timeout 30s xvfb-run -a "$app/ERateLookup" --smoke-test
           timeout 30s xvfb-run -a "$app/ERateLookup" --smoke-portfolio
+          timeout 30s xvfb-run -a "$app/ERateLookup" --smoke-provider
           # Portfolio data is optional: rejected or unreadable stores must not block lookup startup.
           for problem in future corrupt unopenable; do
             export XDG_DATA_HOME="$PWD/smoke-data-$problem"
@@ -136,5 +137,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ERateLookup-Portfolio-screenshot-${{ matrix.rid }}
-          path: portfolio-smoke.png
+          path: |
+            portfolio-smoke.png
+            provider-smoke.png
           retention-days: 30

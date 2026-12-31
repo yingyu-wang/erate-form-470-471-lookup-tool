@@ -32,7 +32,7 @@ public sealed partial class PortfolioForm : Form
         Button Action(string title, Func<Task> action, bool gate = true) { var b = new Button { Text = title, AutoSize = true }; b.Click += async (_, _) => { if (gate) await Run(action); else await action(); }; if (gate) gated.Add(b); return b; }
         Task Do(Action action) { action(); return Task.CompletedTask; }
         layout.Controls.Add(Row(lists, listName,
-            Action(OpportunityDashboard.Title, ShowDashboardAsync), Action(CompetitiveDashboard.Title, ShowCompetitiveAsync), Action("New list", () => Do(() => { var list = session.Store.CreateList(listName.Text); ReloadLists(list.Id); })),
+            Action(OpportunityDashboard.Title, ShowDashboardAsync), Action(CompetitiveDashboard.Title, ShowCompetitiveAsync), Action(ProviderDashboard.Title, ShowProviderAsync), Action("New list", () => Do(() => { var list = session.Store.CreateList(listName.Text); ReloadLists(list.Id); })),
             Action("Rename list", () => Do(() => { session.Store.RenameList(RequireList(), listName.Text); ReloadLists(ListId); })),
             Action("Delete list", () => Do(() => { if (MessageBox.Show(this, "Delete this watchlist? Saved filing history is retained.", "Delete list", MessageBoxButtons.YesNo) == DialogResult.Yes) { session.Store.DeleteList(RequireList()); ReloadLists(); } }))), 0, 0);
         layout.Controls.Add(Row(entries, ben, name, tags,
@@ -43,7 +43,7 @@ public sealed partial class PortfolioForm : Form
         forms.Items.AddRange(new object[] { "Form 470", "Form 471", "Both forms" }); forms.SelectedIndex = 0;
         var cancel = Action("Cancel", () => Do(() => operation?.Cancel()), false);
         layout.Controls.Add(Row(new Label { Text = "Years (comma separated)", AutoSize = true }, years, forms,
-            Action("Refresh watchlist", () => RefreshAsync(false)), Action("Refresh selected BEN", () => RefreshAsync(true)),
+            Action("Refresh watchlist", () => RefreshAsync(false)), Action("Refresh selected BEN", () => RefreshAsync(true)), Action("Copy scheduled-check command", CopyScheduledCheckAsync),
             Action("Open saved / offline", () => Do(() => { session.LoadSaved(Queries(false)); page = 0; Render(); status.Text = "Saved results; no network request made."; })), cancel), 0, 2);
         layout.Controls.Add(Row(keyword, service, changes, Action("Apply filters", () => Do(() => { page = 0; Render(); })),
             Action("Select visible", () => Do(() => { foreach (var r in visible) session.Selected.Add(r.Id); Render(); })),

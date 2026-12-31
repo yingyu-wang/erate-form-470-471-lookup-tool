@@ -68,6 +68,21 @@ public class PortfolioCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task WatchAcceptsExplicitPrefixedListName()
+    {
+        var store = Setup();
+        store.RemoveEntry("favorites", "144027");
+        store.SaveEntry("favorites", new("143662", "Other district", ""));
+        var list = store.CreateList("--Schools");
+        store.SaveEntry(list.Id, new("144027", "Selected district", ""));
+        Assert.Equal(10, await Run("--watch", "--list=--Schools", "--fy", "2026"));
+        Assert.Contains("144027 | Selected district", output.ToString());
+        Assert.Contains("New certified Form 470", output.ToString());
+        Assert.DoesNotContain("143662", output.ToString());
+        Assert.DoesNotContain(handler.Urls, u => u.Contains("143662"));
+    }
+
+    [Fact]
     public async Task WatchRejectsPartialResultsWithoutReplacingAnEarlierFile()
     {
         Setup();
