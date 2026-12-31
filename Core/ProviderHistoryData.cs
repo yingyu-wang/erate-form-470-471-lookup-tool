@@ -106,8 +106,10 @@ public sealed partial class UsacClient
         var after = await RowsUpdatedAtAsync(UsacSources.FundingRequestDataset, ct).ConfigureAwait(false);
         if (before != after)
             throw new InvalidOperationException(PagingDriftMessage(UsacSources.FundingRequestDataset, before, after));
+        if (!long.TryParse(after, NumberStyles.None, CultureInfo.InvariantCulture, out var revision))
+            throw new JsonException("Invalid USAC provider directory revision.");
         var stamp = clock();
-        await WriteCacheAsync(key, stamp, rows, ct).ConfigureAwait(false);
+        await WriteCacheAsync(key, stamp, rows, ct, revision).ConfigureAwait(false);
         return Candidates(rows, stamp, false);
     }
 

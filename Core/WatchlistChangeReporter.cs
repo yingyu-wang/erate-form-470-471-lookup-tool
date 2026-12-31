@@ -4,10 +4,16 @@ using System.Text.Json;
 namespace ERateLookup.Core;
 
 public sealed record WatchAlert(string Ben, string District, int Year, string Kind, string ApplicationOrFrn,
-    DateTimeOffset ObservedAt, string Detail, string Source);
+    DateTimeOffset ObservedAt, string Detail, string Source)
+{
+    // File and stdout writes cannot commit atomically with SQLite. Keep the ID stable on retry.
+    public string DeliveryId { get; init; } = Guid.NewGuid().ToString("N");
+}
 
 internal sealed record WatchCheckpoint(long Through, DateTimeOffset? RefreshedAt,
-    Dictionary<string, bool> Confirmed, List<WatchAlert> RecentReminders);
+    Dictionary<string, bool> Confirmed, List<WatchAlert> RecentReminders, WatchBatch? Pending = null);
+
+internal sealed record WatchBatch(List<WatchlistEntry> Entries, List<WatchAlert> Digest, WatchCheckpoint Next);
 
 /// <summary>Scheduled delivery has its own cursor per list and year. It never acknowledges GUI changes.</summary>
 public sealed class WatchlistChangeReporter(PortfolioSession session, CaliforniaDirectory directory,
@@ -54,7 +60,10 @@ public sealed class WatchlistChangeReporter(PortfolioSession session, California
                     continue;
                 source = UsacSources.Application(key.Form, number);
             }
-            yield return new(entry.Ben, entry.Name, key.Year, kind, number, item.ObservedAt, detail, source);
+            yield return new(entry.Ben, entry.Name, key.Year, kind, number, item.ObservedAt, detail, source)
+            {
+                DeliveryId = $"{key.Id}/{item.Sequence}/{number}/{kind}"
+            };
         }
     }
 
@@ -95,6 +104,13 @@ public sealed class WatchlistChangeReporter(PortfolioSession session, California
         var queries = PortfolioSession.Queries(entries, [year], 2);
         var now = clock?.Invoke() ?? DateTimeOffset.Now;
         var prior = store.StartCheck(id, year);
+        // A completed batch survives interruption between writing output and recording success.
+        if (since is null && prior.Pending is { } pending && entries.SequenceEqual(pending.Entries))
+        {
+            ct.ThrowIfCancellationRequested();
+            store.FinishCheck(id, year, entries, prior, pending.Next, () => publish(pending.Digest));
+            return pending.Digest.Count;
+        }
         var bens = entries.Select(e => e.Ben).ToHashSet(StringComparer.Ordinal);
         var fresh = prior.RefreshedAt is { } fetched && now >= fetched && now - fetched < TimeSpan.FromHours(2)
             && bens.SetEquals(prior.Confirmed.Keys);
@@ -115,8 +131,11 @@ public sealed class WatchlistChangeReporter(PortfolioSession session, California
         var confirmed = new Dictionary<string, bool>();
         var alerts = new List<WatchAlert>();
         if (since is not null)
-            alerts.AddRange(recent);
-        var through = prior.Through;
+            alerts.AddRange(recent.Where(a => a.Kind != "Form 470 revised"));
+        var seenRevisions = recent.Where(a => a.Kind == "Form 470 revised").Select(a => a.DeliveryId).ToHashSet();
+        // Freeze the upper bound before reading any BEN. A commit made during this scan
+        // gets a higher position and will be picked up on the next scheduled check.
+        var through = Math.Max(prior.Through, store.WatchPosition());
         foreach (var entry in entries)
         {
             ct.ThrowIfCancellationRequested();
@@ -131,10 +150,17 @@ public sealed class WatchlistChangeReporter(PortfolioSession session, California
             };
             foreach (var query in new[] { key, PortfolioStore.FrnKey(key) })
             {
-                var changes = store.WatchEvents(query, since is null ? prior.Through : 0);
-                if (changes.Count > 0)
-                    through = Math.Max(through, changes[^1].Sequence);
-                alerts.AddRange(Changes(district, query, changes));
+                var changes = store.WatchEvents(query, since is null ? prior.Through : null, through);
+                foreach (var change in Changes(district, query, changes))
+                {
+                    if (since is null && change.Kind == "Form 470 revised")
+                    {
+                        if (!seenRevisions.Add(change.DeliveryId))
+                            continue;
+                        recent.Add(change);
+                    }
+                    alerts.Add(change);
+                }
             }
             bool? previous = prior.Confirmed.TryGetValue(entry.Ben, out var was) ? was : null;
             confirmed[entry.Ben] = budget is null ? previous ?? false : Confirmed(budget);
@@ -149,7 +175,19 @@ public sealed class WatchlistChangeReporter(PortfolioSession session, California
         var digest = alerts.Where(a => !since.HasValue || a.ObservedAt >= since.Value)
             .OrderBy(a => a.ObservedAt).ThenBy(a => a.Ben, StringComparer.Ordinal).ToList();
         ct.ThrowIfCancellationRequested();
-        store.FinishCheck(id, year, prior, new(through, fresh ? prior.RefreshedAt : now, confirmed, recent), () => publish(digest));
+        // Explicit replays never consume a scheduled event, reminder or pending delivery.
+        var next = since is null ? new WatchCheckpoint(through, fresh ? prior.RefreshedAt : now, confirmed, recent) : prior;
+        if (since is null && digest.Count > 0)
+        {
+            var queued = prior with
+            {
+                Pending = new(entries, digest, next)
+            };
+            store.FinishCheck(id, year, entries, prior, queued, () => { });
+            prior = queued;
+        }
+        ct.ThrowIfCancellationRequested();
+        store.FinishCheck(id, year, entries, prior, next, () => publish(digest));
         return digest.Count;
     }
 }
@@ -166,7 +204,7 @@ public sealed partial class PortfolioStore
             ("$id", listId), ("$year", year));
         if (read.ExecuteScalar() is string json)
             return JsonSerializer.Deserialize<WatchCheckpoint>(json)!;
-        using var position = Command(db, tx, "SELECT value FROM sequence");
+        using var position = Command(db, tx, "SELECT COALESCE(MAX(position),0) FROM watch_event_order");
         var start = new WatchCheckpoint((long)position.ExecuteScalar()!, null, [], []);
         using var create = Command(db, tx, "INSERT INTO watch_checks VALUES($id,$year,$payload)",
             ("$id", listId), ("$year", year), ("$payload", JsonSerializer.Serialize(start)));
@@ -175,13 +213,24 @@ public sealed partial class PortfolioStore
         return start;
     }
 
-    internal List<SavedChange> WatchEvents(LookupKey key, long after)
+    internal long WatchPosition()
     {
         using var db = Open();
+        using var cmd = Command(db, null, "SELECT COALESCE(MAX(position),0) FROM watch_event_order");
+        return (long)cmd.ExecuteScalar()!;
+    }
+
+    internal List<SavedChange> WatchEvents(LookupKey key, long? after, long through)
+    {
+        using var db = Open();
+        // A replay also includes retained events from before scheduled delivery was installed.
         using var cmd = Command(db, null, """
-            SELECT sequence,observed_utc,payload FROM change_events
-            WHERE query_key=$key AND sequence>$after ORDER BY sequence,application
-            """, ("$key", key.Id), ("$after", after));
+            SELECT e.sequence,e.observed_utc,e.payload FROM change_events AS e
+            LEFT JOIN watch_event_order AS w USING(query_key,sequence,application)
+            WHERE e.query_key=$key AND ($after IS NULL OR w.position>$after)
+                AND (w.position IS NULL OR w.position<=$through)
+            ORDER BY e.sequence,e.application
+            """, ("$key", key.Id), ("$after", after), ("$through", through));
         using var r = cmd.ExecuteReader();
         var changes = new List<SavedChange>();
         while (r.Read())
@@ -190,10 +239,12 @@ public sealed partial class PortfolioStore
         return changes;
     }
 
-    internal void FinishCheck(string listId, int year, WatchCheckpoint prior, WatchCheckpoint next, Action publish)
+    internal void FinishCheck(string listId, int year, List<WatchlistEntry> entries, WatchCheckpoint prior, WatchCheckpoint next, Action publish)
     {
         using var db = Open();
         using var tx = db.BeginTransaction();
+        if (!entries.SequenceEqual(Entries(db, tx, listId)))
+            throw new InvalidOperationException("Watchlist membership changed. Retry the check.");
         using var update = Command(db, tx, """
             UPDATE watch_checks SET payload=$next WHERE list_id=$id AND year=$year AND payload=$prior
             """, ("$id", listId), ("$year", year), ("$prior", JsonSerializer.Serialize(prior)), ("$next", JsonSerializer.Serialize(next)));
