@@ -33,14 +33,14 @@ public sealed partial class PortfolioWindow : Window
         void Add(Control c, int row) { Grid.SetRow(c, row); root.Children.Add(c); }
         Button Action(string title, Func<Task> action, bool gate = true) { var b = new Button { Content = title, Padding = new(10, 6), Margin = new(0, 0, 6, 6) }; b.Click += async (_, _) => { if (gate) await Run(action); else await action(); }; if (gate) gated.Add(b); return b; }
         Task Do(Action action) { action(); return Task.CompletedTask; }
-        Add(Row(lists, listName, Action(OpportunityDashboard.Title, ShowDashboardAsync), Action(CompetitiveDashboard.Title, ShowCompetitiveAsync), Action("New list", () => Do(() => { var list = session.Store.CreateList(listName.Text ?? ""); ReloadLists(list.Id); })),
+        Add(Row(lists, listName, Action(OpportunityDashboard.Title, ShowDashboardAsync), Action(CompetitiveDashboard.Title, ShowCompetitiveAsync), Action(ProviderDashboard.Title, ShowProviderAsync), Action("New list", () => Do(() => { var list = session.Store.CreateList(listName.Text ?? ""); ReloadLists(list.Id); })),
             Action("Rename list", () => Do(() => { session.Store.RenameList(RequireList(), listName.Text ?? ""); ReloadLists(ListId); })),
             Action("Delete list", async () => { if (await Confirm("Delete this watchlist? Saved filing history is retained.")) { session.Store.DeleteList(RequireList()); ReloadLists(); } })), 0);
         Add(Row(entries, ben, name, tags, Action("Save BEN", () => Do(() => { session.Store.SaveEntry(RequireList(), new(ben.Text ?? "", name.Text ?? "", tags.Text ?? "")); ReloadEntries(); })),
             Action("Update BEN", () => Do(() => { session.Store.SaveEntry(RequireList(), new(ben.Text ?? "", name.Text ?? "", tags.Text ?? ""), true); ReloadEntries(); })),
             Action("Remove BEN", () => Do(() => { session.Store.RemoveEntry(RequireList(), ben.Text?.Trim() ?? ""); ReloadEntries(); })), Action("Import BEN CSV", ImportAsync)), 1);
         forms.ItemsSource = new[] { "Form 470", "Form 471", "Both forms" }; forms.SelectedIndex = 0; years.Text = (DateTime.Now.Year + 1).ToString();
-        Add(Row(Text("Years"), years, forms, Action("Refresh watchlist", () => RefreshAsync(false)), Action("Refresh selected BEN", () => RefreshAsync(true)),
+        Add(Row(Text("Years"), years, forms, Action("Refresh watchlist", () => RefreshAsync(false)), Action("Refresh selected BEN", () => RefreshAsync(true)), Action("Copy scheduled-check command", CopyScheduledCheckAsync),
             Action("Open saved / offline", () => Do(() => { session.LoadSaved(Queries(false)); page = 0; Render(); status.Text = "Saved results; no network request made."; })),
             Action("Cancel", () => Do(() => operation?.Cancel()), false)), 2);
         Add(Row(keyword, service, changes, Action("Apply filters", () => Do(() => { page = 0; Render(); })), Action("Select visible", () => Do(() => { foreach (var r in visible) session.Selected.Add(r.Id); Render(); })),

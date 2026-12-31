@@ -1,0 +1,53 @@
+using System.Reflection;
+using ERateLookup.Core;
+using ERateLookup.Desktop;
+using Xunit;
+
+namespace ERateLookup.Desktop.Tests;
+
+public sealed class ProviderFormTests
+{
+    const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Instance;
+    static T Field<T>(object target, string name) => (T)target.GetType().GetField(name, Private)!.GetValue(target)!;
+
+    [Fact]
+    public void ProviderViewRendersAndDrillsIntoBenWithoutNewQuery()
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            var dir = Directory.CreateTempSubdirectory();
+            try
+            {
+                using var http = new HttpClient();
+                using var client = new UsacClient(http, dir.FullName);
+                var row = new CompetitiveFrn("144027", "2026", "47101", "901", "Provider", "143004812", "WAN", "Funded",
+                    "", "", "", "", "1000", "")
+                { Applicant = "School", State = "CA" };
+                var dashboard = new ProviderDashboard("143004812", new(2026, 2026), [new(2026, [row], DateTimeOffset.UtcNow, false)]);
+                using var form = new ProviderForm(new(client, new PortfolioStore(dir.FullName)));
+                form.Show();
+                typeof(ProviderForm).GetField("dashboard", Private)!.SetValue(form, dashboard);
+                typeof(ProviderForm).GetMethod("Render", Private)!.Invoke(form, [0]);
+                var grid = Field<DataGridView>(form, "grid");
+                Assert.Single(grid.Rows.Cast<DataGridViewRow>());
+                Assert.Equal("144027", grid.Rows[0].Cells[0].Value);
+                grid.CurrentCell = grid.Rows[0].Cells[0];
+                typeof(ProviderForm).GetMethod("DrillDown", Private)!.Invoke(form, null);
+                Assert.Equal((int)ProviderView.Requests, Field<ComboBox>(form, "views").SelectedIndex);
+                Assert.Equal("144027", Field<TextBox>(form, "identifier").Text);
+                Assert.Equal("901", grid.Rows[0].Cells[5].Value);
+                Field<TextBox>(form, "fundingStatus").Text = "Denied";
+                typeof(ProviderForm).GetMethod("Render", Private)!.Invoke(form, [0]);
+                Assert.Empty(grid.Rows.Cast<DataGridViewRow>());
+                form.Close();
+            }
+            catch (Exception ex) { failure = ex; }
+            finally { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); dir.Delete(true); }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        Assert.True(thread.Join(TimeSpan.FromSeconds(30)));
+        Assert.Null(failure);
+    }
+}
