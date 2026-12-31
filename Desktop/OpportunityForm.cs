@@ -176,24 +176,26 @@ public sealed class CompetitiveForm : Form
         root.Controls.Add(new Label { Text = dashboard.Disclaimer + "\n" + dashboard.Coverage, AutoSize = true, MaximumSize = new(1050, 0) }, 0, 1);
         var trend = new TextBox { ReadOnly = true, Multiline = true, Height = 112, Dock = DockStyle.Top, Text = dashboard.Trend(), ScrollBars = ScrollBars.Vertical }; root.Controls.Add(trend, 0, 2);
         var views = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 210 }; views.Items.AddRange(CompetitiveDashboard.Views); views.SelectedIndex = 0;
-        var search = new TextBox { PlaceholderText = "Filter by FY, provider, model, FRN…", Width = 300 }; var export = new Button { Text = "Export filtered CSV / Excel", AutoSize = true }; var controls = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true }; controls.Controls.AddRange([views, search, export]); var provider = new Button { Text = "Open selected SPIN", AutoSize = true, Enabled = session is not null }; controls.Controls.Add(provider); root.Controls.Add(controls, 0, 3);
+        var search = new TextBox { PlaceholderText = "Filter by FY, provider, model, FRN…", Width = 300 }; var export = new Button { Text = "Export filtered CSV / Excel", AutoSize = true }; var controls = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true }; controls.Controls.AddRange([views, search, export]); var provider = new Button { Text = "Open selected SPIN (nationwide)", AutoSize = true, Enabled = session is not null }; controls.Controls.Add(provider); root.Controls.Add(controls, 0, 3);
         var grid = new DataGridView { ReadOnly = true, AllowUserToAddRows = false, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.DisplayedCells, Dock = DockStyle.Fill, RowHeadersVisible = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect }; root.Controls.Add(grid, 0, 4);
         var status = new Label { AutoSize = true }; root.Controls.Add(status, 0, 5);
         void Render() { var table = dashboard.Table(views.SelectedIndex, search.Text); grid.Columns.Clear(); foreach (var c in table.Columns) grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = c, SortMode = DataGridViewColumnSortMode.NotSortable }); foreach (var row in table.Rows) grid.Rows.Add(row.Cast<object>().ToArray()); status.Text = $"{table.Rows.Count} records · blank values are unknown"; }
         views.SelectedIndexChanged += (_, _) => Render(); search.TextChanged += (_, _) => Render();
         export.Click += (_, _) => { using var picker = new SaveFileDialog { FileName = "E-rate-competitive-history.xlsx", Filter = "Excel (*.xlsx)|*.xlsx|CSV (*.csv)|*.csv" }; if (picker.ShowDialog(this) != DialogResult.OK) return; try { dashboard.Export(picker.FileName, views.SelectedIndex, search.Text); status.Text = "Exported filtered records."; } catch (Exception ex) when (AppExceptions.IsOperational(ex)) { status.Text = ex.Message; } };
-        void OpenProvider(string? spin)
+        void OpenProvider(string? spin, int? year = null)
         {
             if (session is null || !UsacClient.IsSpin(spin)) { status.Text = "Select a row with a valid SPIN."; return; }
-            using var dialog = new ProviderForm(session, spin);
+            using var dialog = new ProviderForm(session, spin, year);
             dialog.ShowDialog(this);
         }
         provider.Click += (_, _) =>
         {
             var col = grid.Columns.Cast<DataGridViewColumn>().FirstOrDefault(c => c.HeaderText == "SPIN");
-            OpenProvider(col is null || grid.CurrentRow is null ? null : grid.CurrentRow.Cells[col.Index].Value?.ToString());
+            var fy = grid.Columns.Cast<DataGridViewColumn>().FirstOrDefault(c => c.HeaderText == "FY");
+            int? year = fy is not null && grid.CurrentRow is not null && int.TryParse(grid.CurrentRow.Cells[fy.Index].Value?.ToString(), out var n) ? n : null;
+            OpenProvider(col is null || grid.CurrentRow is null ? null : grid.CurrentRow.Cells[col.Index].Value?.ToString(), year);
         };
-        grid.CellDoubleClick += (_, e) => { if (e.RowIndex < 0 || e.ColumnIndex < 0) return; var value = grid.Rows[e.RowIndex].Cells[e.ColumnIndex].Value?.ToString(); if (grid.Columns[e.ColumnIndex].HeaderText == "SPIN") OpenProvider(value); else if (grid.Columns[e.ColumnIndex].HeaderText == "FRN" && !string.IsNullOrWhiteSpace(value)) { views.SelectedIndex = 4; search.Text = value; } else if (grid.Columns[e.ColumnIndex].HeaderText == "USAC source" && Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme == "https") try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true }); } catch (Exception ex) when (AppExceptions.IsOperational(ex)) { status.Text = ex.Message; } };
+        grid.CellDoubleClick += (_, e) => { if (e.RowIndex < 0 || e.ColumnIndex < 0) return; var value = grid.Rows[e.RowIndex].Cells[e.ColumnIndex].Value?.ToString(); if (grid.Columns[e.ColumnIndex].HeaderText == "SPIN") provider.PerformClick(); else if (grid.Columns[e.ColumnIndex].HeaderText == "FRN" && !string.IsNullOrWhiteSpace(value)) { views.SelectedIndex = 4; search.Text = value; } else if (grid.Columns[e.ColumnIndex].HeaderText == "USAC source" && Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme == "https") try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true }); } catch (Exception ex) when (AppExceptions.IsOperational(ex)) { status.Text = ex.Message; } };
         Render();
     }
 }

@@ -64,17 +64,17 @@ public sealed class ProviderDashboard(string spin, ProviderScope scope, IReadOnl
             "Funded-request proxy", "Disbursed", "Missing request amounts", "Source", "Coverage UTC", "Interpretation"], table);
     }
 
-    public static void Export(string path, CompetitiveTable table)
+    public static void Export(string path, CompetitiveTable table, CancellationToken ct = default)
     {
         var rows = new List<string[]> { table.Columns };
         rows.AddRange(table.Rows);
         switch (Path.GetExtension(path).ToLowerInvariant())
         {
             case ".csv":
-                DataExporter.WriteCsv(path, rows);
+                DataExporter.WriteCsvAtomic(path, rows, ct);
                 break;
             case ".xlsx":
-                DataExporter.WriteExcel(path, rows, default, "Provider history");
+                DataExporter.WriteExcel(path, rows, ct, "Provider history");
                 break;
             default:
                 throw new ArgumentException("Choose CSV or Excel.");

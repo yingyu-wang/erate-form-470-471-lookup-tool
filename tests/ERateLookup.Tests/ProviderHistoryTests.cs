@@ -125,6 +125,32 @@ public sealed class ProviderHistoryTests : IDisposable
         Assert.Equal(expected.Data, cached.Data);
     }
 
+    [Fact]
+    public async Task StaleHistoryCannotReplaceNewerRevisionAcrossClients()
+    {
+        var handler = new Handler { Revision = 124, Count = 2 };
+        using var http = new HttpClient(handler);
+        using var newer = new UsacClient(http, dir);
+        using var older = new UsacClient(http, dir);
+        Assert.Equal(2, Assert.Single(await newer.GetProviderHistoryAsync(Spin, scope, true)).Requests.Count);
+        handler.Revision = 123; handler.Count = 1;
+        Assert.Single(Assert.Single(await older.GetProviderHistoryAsync(Spin, scope, true)).Requests);
+        var cached = Assert.Single(await older.GetProviderHistoryAsync(Spin, scope));
+        Assert.True(cached.FromCache);
+        Assert.Equal(2, cached.Requests.Count);
+    }
+
+    [Fact]
+    public async Task BroadScopeIsRejectedBeforeAnyRequest()
+    {
+        var handler = new Handler();
+        using var http = new HttpClient(handler);
+        using var client = new UsacClient(http, dir);
+        await Assert.ThrowsAsync<ArgumentException>(() => client.GetProviderHistoryAsync(Spin, new(2016, 2100)));
+        await Assert.ThrowsAsync<ArgumentException>(() => client.FindProvidersAsync("Provider", new(2016, 2100)));
+        Assert.Empty(handler.Urls);
+    }
+
     sealed class Handler : HttpMessageHandler
     {
         public List<string> Urls { get; } = [];

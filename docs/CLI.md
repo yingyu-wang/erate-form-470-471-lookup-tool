@@ -606,3 +606,5 @@ Any other exception is not mapped to these codes.
 - A name-only `--form both` lookup exits 4 and prints no rows when the published rows do not share one BEN. Pass `--ben` to choose the applicant.
 - An FRN row whose funding-request number is blank keeps its source link on dataset `qdmp-ygft`. The link uses the application number when that number is present.
 - The CLI has no watchlist, budget, or theme flags. A Category 2 budget helper is not part of 1.0.5.
+
+Provider name search and SPIN lookup accept at most ten inclusive funding years per lookup. Narrow the range if needed.

@@ -35,7 +35,7 @@ public sealed class ProviderFormTests
                 grid.CurrentCell = grid.Rows[0].Cells[0];
                 typeof(ProviderForm).GetMethod("DrillDown", Private)!.Invoke(form, null);
                 Assert.Equal((int)ProviderView.Requests, Field<ComboBox>(form, "views").SelectedIndex);
-                Assert.Equal("144027", Field<TextBox>(form, "identifier").Text);
+                Assert.Equal("BEN:144027", Field<TextBox>(form, "identifier").Text);
                 Assert.Equal("901", grid.Rows[0].Cells[5].Value);
                 Field<TextBox>(form, "fundingStatus").Text = "Denied";
                 typeof(ProviderForm).GetMethod("Render", Private)!.Invoke(form, [0]);

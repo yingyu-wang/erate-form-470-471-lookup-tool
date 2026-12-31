@@ -20,6 +20,28 @@ public static class DataExporter
         WriteCsv(writer, rows, ct);
     }
 
+    /// <summary>Write a complete CSV before replacing the destination, preserving prior output if canceled.</summary>
+    public static void WriteCsvAtomic(string path, IEnumerable<string[]> rows, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        var fullPath = Path.GetFullPath(path);
+        var directory = Path.GetDirectoryName(fullPath) ?? throw new ArgumentException("Choose a file.");
+        Directory.CreateDirectory(directory);
+        var tempPath = Path.Combine(directory, "." + Path.GetFileName(fullPath) + "." + Guid.NewGuid().ToString("N") + ".tmp");
+        try
+        {
+            using (var writer = new StreamWriter(tempPath, false, new UTF8Encoding(true)))
+                WriteCsv(writer, rows, ct);
+            ct.ThrowIfCancellationRequested();
+            File.Move(tempPath, fullPath, overwrite: true);
+        }
+        catch
+        {
+            TryDelete(tempPath);
+            throw;
+        }
+    }
+
     public static void WriteCsv(TextWriter writer, IEnumerable<string[]> rows, CancellationToken ct = default)
     {
         foreach (var row in rows)
@@ -27,7 +49,14 @@ public static class DataExporter
             ct.ThrowIfCancellationRequested();
             writer.WriteLine(string.Join(",", row.Select(value =>
             {
-                if (value.Length > 0 && "=+-@\t\r".Contains(value[0]))
+                // Some spreadsheet readers skip leading whitespace/control/format characters.
+                // Inspect the first meaningful character as well as the original first character.
+                int first = 0;
+                while (first < value.Length && (char.IsWhiteSpace(value[first]) || char.IsControl(value[first])
+                    || char.GetUnicodeCategory(value[first]) == UnicodeCategory.Format))
+                    first++;
+                if ((value.Length > 0 && "=+-@\t\r\n".Contains(value[0]))
+                    || (first < value.Length && "=+-@".Contains(value[first])))
                     value = "'" + value;
                 return "\"" + value.Replace("\"", "\"\"") + "\"";
             })));
