@@ -13,6 +13,7 @@ public sealed record ProviderYear(int Year, IReadOnlyList<CompetitiveFrn> Reques
 public sealed record ProviderScope(int FirstYear, int LastYear, string State = "CA")
 {
     public const string Nationwide = "ALL";
+    public const int MaxYears = 10;
     public static ProviderScope Default(DateTimeOffset now)
     {
         int year = ERateCalendar.CurrentFundingYear(now);
@@ -41,6 +42,8 @@ public sealed record ProviderScope(int FirstYear, int LastYear, string State = "
     {
         if (FirstYear < 2016 || LastYear > 2100 || LastYear < FirstYear)
             throw new ArgumentException("Choose a funding year or ascending range within 2016–2100.");
+        if (LastYear - FirstYear + 1 > MaxYears)
+            throw new ArgumentException($"Choose at most {MaxYears} funding years per provider lookup.");
         if (State != Nationwide && (State.Length != 2 || !State.All(char.IsAsciiLetterUpper)))
             throw new ArgumentException("Choose a two-letter state code or ALL for nationwide.");
     }

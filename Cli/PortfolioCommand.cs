@@ -131,7 +131,7 @@ public static partial class CliCommand
             else
             {
                 value = split.Length == 2 ? split[1] : ++i < args.Length ? args[i] : "";
-                if (string.IsNullOrWhiteSpace(value) || value.StartsWith("--", StringComparison.Ordinal))
+                if (string.IsNullOrWhiteSpace(value) || (value.StartsWith("--", StringComparison.Ordinal) && !(key == "--list" && split.Length == 2)))
                     throw new ArgumentException("Missing value for " + key);
             }
             if (!options.TryAdd(key, value.Trim()))

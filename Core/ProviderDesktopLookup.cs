@@ -13,9 +13,11 @@ public static class ProviderDesktopLookup
         if (string.IsNullOrWhiteSpace(list) || list.Any(char.IsControl))
             throw new ArgumentException("Select a watchlist with a usable name.");
         var quoted = "'" + (powershell ? list.Replace("'", "''") : list.Replace("'", "'\"'\"'")) + "'";
-        return (powershell ? "ERateLookup.Cli.exe" : "ERateLookup.Cli") + " --watch --list " + quoted
+        return (powershell ? "ERateLookup.Cli.exe" : "ERateLookup.Cli") + " --watch --list" + (list.StartsWith("--", StringComparison.Ordinal) ? "=" : " ") + quoted
             + " --fy " + fy[0].ToString(CultureInfo.InvariantCulture) + " --format text";
     }
+
+    public static int BenHistoryEndYear(int providerEndYear) => Math.Max(2020, providerEndYear);
 
     public static string? Cell(CompetitiveTable table, string[]? row, string column)
     {
@@ -31,7 +33,15 @@ public static class ProviderDesktopLookup
         if (string.IsNullOrEmpty(term))
             return table;
         // Filter actual identifiers, not the source URL, coverage timestamp, or interpretation text.
-        string[] fields = ["BEN", "Applicant", "FY", "Form 471", "FRN", "SPIN", "Provider", "Service"];
+        if (term.StartsWith("BEN:", StringComparison.OrdinalIgnoreCase))
+        {
+            var ben = term[4..].Trim();
+            return table with
+            {
+                Rows = table.Rows.Where(r => Cell(table, r, "BEN") == ben).ToList()
+            };
+        }
+        string[] fields = ["BEN", "FY", "Form 471", "FRN", "SPIN"];
         return table with
         {
             Rows = table.Rows.Where(r => fields.Any(f =>

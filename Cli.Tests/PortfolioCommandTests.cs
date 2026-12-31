@@ -68,6 +68,16 @@ public class PortfolioCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task WatchAcceptsExplicitPrefixedListName()
+    {
+        var store = Setup();
+        var list = store.CreateList("--Schools");
+        store.SaveEntry(list.Id, new("144027", "District", ""));
+        Assert.Equal(10, await Run("--watch", "--list=--Schools", "--fy", "2026"));
+        Assert.Contains("New certified Form 470", output.ToString());
+    }
+
+    [Fact]
     public async Task WatchRejectsPartialResultsWithoutReplacingAnEarlierFile()
     {
         Setup();

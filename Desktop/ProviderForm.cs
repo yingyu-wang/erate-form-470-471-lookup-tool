@@ -57,7 +57,7 @@ public sealed class ProviderForm : Form
         Text = ProviderDashboard.Title; Width = 1190; Height = 800; MinimumSize = new(850, 550); StartPosition = FormStartPosition.CenterParent;
         var scope = ProviderScope.Default(DateTimeOffset.Now);
         years.Text = endingYear is int y ? $"{Math.Max(2016, y - 4)}-{y}" : $"{scope.FirstYear}-{scope.LastYear}";
-        if (initialSpin is not null) query.Text = initialSpin;
+        if (initialSpin is not null) { query.Text = initialSpin; state.Text = ProviderScope.Nationwide; }
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new(14), ColumnCount = 1, RowCount = 7 };
         Controls.Add(layout);
         for (int i = 0; i < 7; i++) layout.RowStyles.Add(new(i == 5 ? SizeType.Percent : SizeType.AutoSize, i == 5 ? 100 : 0));
@@ -103,7 +103,8 @@ public sealed class ProviderForm : Form
         using var cts = new CancellationTokenSource(); operation = cts;
         foreach (var c in gated) c.Enabled = false;
         try { await action(); }
-        catch (OperationCanceledException) { if (!IsDisposed) status.Text = "Canceled."; }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested) { if (!IsDisposed) status.Text = "Canceled."; }
+        catch (OperationCanceledException ex) { AppLog.Error(ex, "Provider lookup timeout"); if (!IsDisposed) status.Text = "Provider lookup timed out or the service interrupted the request. Retry with a narrower scope."; }
         catch (Exception ex) when (AppExceptions.IsOperational(ex)) { AppLog.Error(ex, "Provider lookup"); if (!IsDisposed) status.Text = ex.Message; }
         finally { operation = null; if (!IsDisposed) { foreach (var c in gated) c.Enabled = true; UpdatePager(); } }
     }
@@ -151,13 +152,13 @@ public sealed class ProviderForm : Form
     string[]? SelectedRow() => grid.CurrentRow?.Tag as string[];
     string SelectedBen() => table is not null && ProviderDesktopLookup.Cell(table, SelectedRow(), "BEN") is { } ben && ben.All(char.IsAsciiDigit) ? ben
         : throw new InvalidOperationException("Select a BEN row in By BEN, expiring contracts or FRN details.");
-    void DrillDown() { var ben = SelectedBen(); identifier.Text = ben; views.SelectedIndex = (int)ProviderView.Requests; Render(0); }
+    void DrillDown() { var ben = SelectedBen(); identifier.Text = "BEN:" + ben; views.SelectedIndex = (int)ProviderView.Requests; Render(0); }
     async Task OpenBenAsync()
     {
         if (dashboard is null) throw new InvalidOperationException("Load provider history first.");
         var ben = SelectedBen(); var name = ProviderDesktopLookup.Cell(table!, SelectedRow(), "Applicant") ?? ben;
         status.Text = $"Loading BEN {ben} competitive history…";
-        var view = await session.CompetitiveHistoryAsync(ben, name, dashboard.Scope.LastYear, false, operation!.Token);
+        var view = await session.CompetitiveHistoryAsync(ben, name, ProviderDesktopLookup.BenHistoryEndYear(dashboard.Scope.LastYear), false, operation!.Token);
         if (!IsDisposed && !operation!.IsCancellationRequested) { using var dialog = new CompetitiveForm(view, session); dialog.ShowDialog(this); }
         if (!IsDisposed) Render(page);
     }
@@ -168,7 +169,7 @@ public sealed class ProviderForm : Form
         using var picker = new SaveFileDialog { FileName = $"Provider-{dashboard.Spin}.xlsx", Filter = "Excel (*.xlsx)|*.xlsx|CSV (*.csv)|*.csv" };
         if (picker.ShowDialog(this) != DialogResult.OK) return;
         var path = DataExporter.ApplySaveFilterExtension(picker.FileName, picker.FilterIndex, ".xlsx", ".csv");
-        await Task.Run(() => ProviderDashboard.Export(path, snapshot), operation!.Token);
+        await Task.Run(() => ProviderDashboard.Export(path, snapshot, operation!.Token), operation!.Token);
         if (!IsDisposed) status.Text = $"Exported {snapshot.Rows.Count} filtered records.";
     }
 }

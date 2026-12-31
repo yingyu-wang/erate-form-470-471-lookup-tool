@@ -47,7 +47,7 @@ public sealed class ProviderWindow : Window
         Title = ProviderDashboard.Title; Width = 1190; Height = 820; MinWidth = 850; MinHeight = 550; WindowStartupLocation = WindowStartupLocation.CenterOwner;
         var scope = ProviderScope.Default(DateTimeOffset.Now);
         years.Text = endingYear is int y ? $"{Math.Max(2016, y - 4)}-{y}" : $"{scope.FirstYear}-{scope.LastYear}";
-        state.Text = "CA"; query.Text = initialSpin ?? "";
+        state.Text = initialSpin is null ? "CA" : ProviderScope.Nationwide; query.Text = initialSpin ?? "";
         var root = new Grid { Margin = new(16), RowDefinitions = new("Auto,Auto,Auto,Auto,Auto,*,Auto"), RowSpacing = 8 }; Content = root;
         void Add(Control c, int row) { Grid.SetRow(c, row); root.Children.Add(c); }
         Button Action(string title, Func<Task> action, bool gate = true)
@@ -82,7 +82,8 @@ public sealed class ProviderWindow : Window
         using var cts = new CancellationTokenSource(); operation = cts;
         foreach (var c in gated) c.IsEnabled = false;
         try { await action(); }
-        catch (OperationCanceledException) { if (!closed) status.Text = "Canceled."; }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested) { if (!closed) status.Text = "Canceled."; }
+        catch (OperationCanceledException ex) { AppLog.Error(ex, "Provider lookup timeout"); if (!closed) status.Text = "Provider lookup timed out or the service interrupted the request. Retry with a narrower scope."; }
         catch (Exception ex) when (AppExceptions.IsOperational(ex)) { AppLog.Error(ex, "Provider lookup"); if (!closed) status.Text = ex.Message; }
         finally { operation = null; if (!closed) { foreach (var c in gated) c.IsEnabled = true; UpdatePager(); } }
     }
@@ -132,7 +133,7 @@ public sealed class ProviderWindow : Window
                     if (views.SelectedIndex != (int)ProviderView.Requests)
                     {
                         var details = new Button { Content = "FRN details for BEN" };
-                        details.Click += (_, _) => { identifier.Text = ben; views.SelectedIndex = (int)ProviderView.Requests; Render(0); }; links.Children.Add(details);
+                        details.Click += (_, _) => { identifier.Text = "BEN:" + ben; views.SelectedIndex = (int)ProviderView.Requests; Render(0); }; links.Children.Add(details);
                     }
                 }
                 if (Uri.TryCreate(ProviderDesktopLookup.Cell(table, row, "Source"), UriKind.Absolute, out var uri) && uri.Scheme == "https")
@@ -154,7 +155,7 @@ public sealed class ProviderWindow : Window
     {
         if (dashboard is null) return;
         status.Text = $"Loading BEN {ben} competitive history…";
-        var view = await session.CompetitiveHistoryAsync(ben, name, dashboard.Scope.LastYear, false, operation!.Token);
+        var view = await session.CompetitiveHistoryAsync(ben, name, ProviderDesktopLookup.BenHistoryEndYear(dashboard.Scope.LastYear), false, operation!.Token);
         if (!closed && !operation!.IsCancellationRequested) await new CompetitiveWindow(view, session).ShowDialog(this);
         if (!closed) Render(page);
     }
@@ -170,7 +171,7 @@ public sealed class ProviderWindow : Window
         });
         if (file is null) return;
         var path = file.TryGetLocalPath() ?? throw new IOException("Choose a local file.");
-        await Task.Run(() => ProviderDashboard.Export(path, snapshot), operation!.Token);
+        await Task.Run(() => ProviderDashboard.Export(path, snapshot, operation!.Token), operation!.Token);
         if (!closed) status.Text = $"Exported {snapshot.Rows.Count} filtered records.";
     }
 }
