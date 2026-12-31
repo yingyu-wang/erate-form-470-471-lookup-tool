@@ -19,6 +19,24 @@ public sealed record ProviderScope(int FirstYear, int LastYear, string State = "
         return new(year - 4, year);
     }
 
+    public static ProviderScope Parse(string? years, string state, DateTimeOffset now)
+    {
+        var scope = Default(now) with
+        {
+            State = state.Trim().ToUpperInvariant()
+        };
+        if (years is not null)
+        {
+            var range = years.Split('-', StringSplitOptions.TrimEntries);
+            if (range.Length > 2 || !int.TryParse(range[0], NumberStyles.None, CultureInfo.InvariantCulture, out var start)
+                || !int.TryParse(range[^1], NumberStyles.None, CultureInfo.InvariantCulture, out var end))
+                throw new ArgumentException("Enter a funding year or a range like 2022-2026.");
+            scope = new(start, end, scope.State);
+        }
+        scope.Validate();
+        return scope;
+    }
+
     public void Validate()
     {
         if (FirstYear < 2016 || LastYear > 2100 || LastYear < FirstYear)

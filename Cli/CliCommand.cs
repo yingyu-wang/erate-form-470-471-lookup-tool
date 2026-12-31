@@ -28,7 +28,7 @@ internal sealed record CliOptions(
 
 internal sealed record CliParseResult(CliOptions? Options, bool Help, string? Error);
 
-public static class CliCommand
+public static partial class CliCommand
 {
     public const int ExitFound = 0;
     public const int ExitBadArgs = 1;
@@ -43,7 +43,18 @@ public static class CliCommand
         Usage:
           ERateLookup.Cli --form 470|471|both (--ben <BEN> | --name <applicant>) --fy <year> [options]
 
-        Options:
+          ERateLookup.Cli --watch --list <name> [--fy <year>] [--since YYYY-MM-DD]
+              [--ac-window 14] [--max-ben 500] [--format text|json|csv] [--output <path>]
+          ERateLookup.Cli (--spin <9 digits> | --provider <name>) [--fy YYYY[-YYYY]]
+              [--state CA | --nationwide] [--service <text>] [--status <text>]
+              [--format table|csv|json|xlsx] [--output <path>]
+
+        Watch checks both forms. Exit 0 for no changes, 10 for changes, 2 for usage,
+        3 for unavailable USAC, 4 for other errors. Run daily as the desktop user.
+        Provider searches default to California and the latest five funding years.
+        Multiple matches list candidate SPINs. Choose one with --spin.
+
+        Filing options:
           --form 470|471|both  Published form to check. both links Form 470 and Form 471
           --ben <digits>       Billed entity number
           --name <text>        Published applicant name (at least 2 characters)
@@ -80,7 +91,7 @@ public static class CliCommand
         Application lookups leave those five columns blank. Excel includes
         those five columns only when --frn is used. There is no EPC sign-in.
 
-        Exit codes:
+        Exit codes: (filing and provider queries)
           0  At least one published row matched
           1  Invalid arguments
           2  The lookup succeeded and nothing matched

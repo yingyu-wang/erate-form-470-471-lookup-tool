@@ -6,6 +6,13 @@ internal static class Program
 {
     static async Task<int> Main(string[] args)
     {
+        if (CliCommand.IsPortfolioCommand(args))
+        {
+            using var transport = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+            return await CliCommand.RunPortfolioAsync(args, transport, PortfolioPaths.DataDirectory,
+                Console.Out, Console.Error, CancellationToken.None).ConfigureAwait(false);
+        }
+
         var parsed = CliCommand.Parse(args);
         if (parsed.Help)
         {
