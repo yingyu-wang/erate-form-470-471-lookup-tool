@@ -77,9 +77,11 @@ public class WatchlistChangeReporterTests
             Assert.Single(store.UnreadChanges(key));
             handler.Fail = false;
             WatchAlert? sent = null;
+            var acceptedDeliveryIds = new HashSet<string>(StringComparer.Ordinal);
             await Assert.ThrowsAsync<IOException>(() => reporter.CheckAsync("Favorites", 2026, rows =>
             {
                 sent = Assert.Single(rows);
+                Assert.True(acceptedDeliveryIds.Add(sent.DeliveryId));
                 throw new IOException("Interrupted after output");
             }));
             Assert.Same(displayed, Assert.Single(session.Rows));
@@ -87,7 +89,14 @@ public class WatchlistChangeReporterTests
             Assert.Equal("47001", sent!.ApplicationOrFrn);
             handler.Fail = true;
             var reopened = new WatchlistChangeReporter(new(client, new PortfolioStore(path)), directory, () => now);
-            Assert.Equal(1, await reopened.CheckAsync("Favorites", 2026, rows => Assert.Equal(sent, Assert.Single(rows))));
+            Assert.Equal(1, await reopened.CheckAsync("Favorites", 2026, rows =>
+            {
+                var retried = Assert.Single(rows);
+                Assert.Equal(sent, retried);
+                // An external consumer that already accepted the alert sees the same ID after recovery.
+                Assert.False(acceptedDeliveryIds.Add(retried.DeliveryId));
+            }));
+            Assert.Single(acceptedDeliveryIds);
             Assert.Single(store.UnreadChanges(key));
             store.Acknowledge(key, long.MaxValue);
             handler.Fail = true;

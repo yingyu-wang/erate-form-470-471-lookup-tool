@@ -88,6 +88,13 @@ public sealed class WatchlistChangeReporter(PortfolioSession session, California
         budget is not null && budget.ReportedStatus.Equals("Confirmed", StringComparison.OrdinalIgnoreCase)
         && decimal.TryParse(budget.Available, NumberStyles.Number, CultureInfo.InvariantCulture, out _);
 
+    /// <summary>Refresh and deliver a watchlist digest. Scheduled deliveries are persisted before publication.</summary>
+    /// <remarks>
+    /// Publication is at-least-once: a crash after the callback publishes but before the checkpoint commits
+    /// retries the same persisted alerts with unchanged delivery IDs. Downstream consumers must deduplicate
+    /// by DeliveryId if duplicate side effects are unacceptable. A successful callback acknowledges the batch.
+    /// Explicit since replays do not acknowledge scheduled deliveries.
+    /// </remarks>
     public async Task<int> CheckAsync(string listName, int year, Action<IReadOnlyList<WatchAlert>> publish,
         DateTimeOffset? since = null, int window = DefaultWindow, int maxBen = 500, CancellationToken ct = default)
     {
