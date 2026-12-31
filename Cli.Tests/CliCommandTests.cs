@@ -1345,7 +1345,8 @@ public class CliCommandTests
                 var query = Uri.UnescapeDataString(request.RequestUri.Query);
                 if (query.Contains("count(*)", StringComparison.Ordinal))
                 {
-                    var count = body.Trim() == "[]" ? "0" : "1";
+                    using var page = JsonDocument.Parse(body);
+                    var count = page.RootElement.GetArrayLength();
                     return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("[{\"count\":\"" + count + "\"}]") });
                 }
             }
@@ -1379,7 +1380,8 @@ public class CliCommandTests
             if (query.Contains("count(*)", StringComparison.Ordinal))
             {
                 var rows = body(url);
-                var count = rows.Trim() == "[]" ? "0" : "1";
+                using var page = JsonDocument.Parse(rows);
+                var count = page.RootElement.GetArrayLength();
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("[{\"count\":\"" + count + "\"}]") });
             }
 
