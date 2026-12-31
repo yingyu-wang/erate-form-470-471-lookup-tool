@@ -7,7 +7,11 @@ namespace ERateLookup.Core;
 public sealed record CompetitiveFrn(
     string Ben, string Year, string Application, string Frn, string Provider, string Spin,
     string ServiceType, string Status, string Form470, string ContractAwardDate, string ContractEndDate,
-    string PreDiscountCost, string FundingRequest, string Disbursement);
+    string PreDiscountCost, string FundingRequest, string Disbursement)
+{
+    public string Applicant { get; init; } = "";
+    public string State { get; init; } = "";
+}
 
 /// <summary>One published Current FRN line. Costs are pre-discount eligible costs, not a share of the FRN commitment.</summary>
 public sealed record CompetitiveLine(
@@ -35,17 +39,23 @@ public sealed partial class UsacClient
             throw new ArgumentOutOfRangeException(nameof(year));
         var where = "ben=" + Literal(ben) + " AND funding_year=" + Literal(year.ToString(CultureInfo.InvariantCulture)) + " AND form_version='Current'";
         var requests = await CompetitiveRowsAsync(FrnStatusEndpoint, UsacSources.FundingRequestDataset,
-            CompetitiveFrnSelect, where, "funding_request_number,application_number,:id", false, ben, year, refresh, ct).ConfigureAwait(false);
+            CompetitiveFrnSelect, where, "funding_request_number,application_number,:id", false, r => r.Ben == ben, year, refresh, ct).ConfigureAwait(false);
         var lines = await CompetitiveRowsAsync(CompetitiveLineEndpoint, UsacSources.FundingRequestLineItemDataset,
-            CompetitiveLineSelect, where, "funding_request_number,form_471_line_item_number,:id", true, ben, year, refresh, ct).ConfigureAwait(false);
+            CompetitiveLineSelect, where, "funding_request_number,form_471_line_item_number,:id", true, r => r.Ben == ben, year, refresh, ct).ConfigureAwait(false);
         return new(year,
-            requests.Data.Select(r => new CompetitiveFrn(r.Ben, r.FundingYear, r.Number, r.FundingRequestNumber, r.ProviderName, r.ProviderSpin,
-                r.Service, r.Status, r.EstablishingForm470, r.AwardDate, r.ContractExpirationDate, r.TotalPreDiscountCost,
-                r.FundingCommitmentRequest, r.TotalAuthorizedDisbursement)).ToList(),
+            requests.Data.Select(MapRequest).ToList(),
             lines.Data.Select(r => new CompetitiveLine(r.Ben, r.FundingYear, r.Number, r.FundingRequestNumber, r.LineItemNumber, r.Function,
                 r.Product, r.Manufacturer, r.OtherManufacturer, r.EquipmentModel, r.Unit, r.MonthlyQuantity, r.OneTimeQuantity, r.LineEligibleCost)).ToList(),
             requests.FetchedAt, lines.FetchedAt, requests.FromCache && lines.FromCache);
     }
+
+    static CompetitiveFrn MapRequest(UsacRow r) => new CompetitiveFrn(r.Ben, r.FundingYear, r.Number, r.FundingRequestNumber, r.ProviderName, r.ProviderSpin,
+                r.Service, r.Status, r.EstablishingForm470, r.AwardDate, r.ContractExpirationDate, r.TotalPreDiscountCost,
+                r.FundingCommitmentRequest, r.TotalAuthorizedDisbursement)
+    {
+        Applicant = r.Name,
+        State = r.State
+    };
 
     /// <summary>Read five consecutive years, inclusive of the selected end year. Fail on incomplete coverage, never synthesize empty years.</summary>
     public async Task<IReadOnlyList<CompetitiveYear>> GetCompetitiveHistoryAsync(string ben, int endYear, bool refresh, CancellationToken ct = default)
@@ -62,7 +72,7 @@ public sealed partial class UsacClient
     }
 
     async Task<QueryResult<List<UsacRow>>> CompetitiveRowsAsync(string endpoint, string dataset, string select, string where,
-        string order, bool lineItems, string ben, int year, bool refresh, CancellationToken ct)
+        string order, bool lineItems, Func<UsacRow, bool> matches, int year, bool refresh, CancellationToken ct)
     {
         // Cache only whole, validated result sets, never individual pages of a partially completed query.
         var key = CacheKey(endpoint, "competitive-v1:" + select + ":" + where);
@@ -90,7 +100,7 @@ public sealed partial class UsacClient
                 throw new InvalidOperationException("Competitive history row count changed during paging.");
             foreach (var row in page)
             {
-                if (row.Ben != ben || row.FundingYear != year.ToString(CultureInfo.InvariantCulture) || row.Version != "Current" ||
+                if (!matches(row) || row.FundingYear != year.ToString(CultureInfo.InvariantCulture) || row.Version != "Current" ||
                     string.IsNullOrWhiteSpace(row.Number) || string.IsNullOrWhiteSpace(row.FundingRequestNumber) ||
                     (lineItems && string.IsNullOrWhiteSpace(row.LineItemNumber)) ||
                     !identities.Add((row.Number, row.FundingRequestNumber, lineItems ? row.LineItemNumber : "")))

@@ -23,7 +23,7 @@ public sealed record SavedLookup(LookupKey Key, DateTimeOffset ObservedAt, long 
 public sealed record SavedChange(long Sequence, FilingChange Change, DateTimeOffset ObservedAt);
 
 /// <summary>Durable user data, separate from the disposable HTTP query cache.</summary>
-public sealed class PortfolioStore
+public sealed partial class PortfolioStore
 {
     readonly string connectionString;
     readonly Func<DateTimeOffset> clock;
@@ -115,6 +115,26 @@ public sealed class PortfolioStore
                 """);
             migration.ExecuteNonQuery();
         }
+        // Optional delivery state. Existing v4 clients can still use the same portfolio.
+        using var checks = Command(db, tx, """
+            CREATE TABLE IF NOT EXISTS watch_checks(
+                list_id TEXT NOT NULL REFERENCES watchlists(id) ON DELETE CASCADE,
+                year INTEGER NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(list_id,year));
+            -- Observation sequences are allocated before network I/O. Allocate the delivery
+            -- position inside the actual insert transaction, including writes by older clients.
+            CREATE TABLE IF NOT EXISTS watch_event_order(
+                position INTEGER PRIMARY KEY AUTOINCREMENT,
+                query_key TEXT NOT NULL, sequence INTEGER NOT NULL, application TEXT NOT NULL,
+                UNIQUE(query_key,sequence,application),
+                FOREIGN KEY(query_key,sequence,application)
+                    REFERENCES change_events(query_key,sequence,application) ON DELETE CASCADE);
+            CREATE TRIGGER IF NOT EXISTS watch_event_insert AFTER INSERT ON change_events
+            BEGIN
+                INSERT INTO watch_event_order(query_key,sequence,application)
+                    VALUES(NEW.query_key,NEW.sequence,NEW.application);
+            END;
+            """);
+        checks.ExecuteNonQuery();
         tx.Commit();
     }
     SqliteConnection Open()
@@ -176,7 +196,11 @@ public sealed class PortfolioStore
     public List<WatchlistEntry> Entries(string id)
     {
         using var db = Open();
-        using var c = Command(db, null, "SELECT ben,name,tags FROM entries WHERE list_id=$id ORDER BY name,ben", ("$id", id));
+        return Entries(db, null, id);
+    }
+    static List<WatchlistEntry> Entries(SqliteConnection db, SqliteTransaction? tx, string id)
+    {
+        using var c = Command(db, tx, "SELECT ben,name,tags FROM entries WHERE list_id=$id ORDER BY name,ben", ("$id", id));
         using var r = c.ExecuteReader();
         var result = new List<WatchlistEntry>();
         while (r.Read())
@@ -369,7 +393,7 @@ public sealed class PortfolioStore
     {
         using var db = Open();
         using var tx = db.BeginTransaction();
-        using var c = Command(db, tx, "UPDATE sequence SET value=value+1,cleared_through=value+1; DELETE FROM snapshots; DELETE FROM change_events; DELETE FROM lookup_outcomes; DELETE FROM frn_snapshots; DELETE FROM frn_observations; DELETE FROM form470_revisions;");
+        using var c = Command(db, tx, "UPDATE sequence SET value=value+1,cleared_through=value+1; DELETE FROM snapshots; DELETE FROM change_events; DELETE FROM lookup_outcomes; DELETE FROM frn_snapshots; DELETE FROM frn_observations; DELETE FROM form470_revisions; DELETE FROM watch_checks;");
         c.ExecuteNonQuery();
         tx.Commit();
     }

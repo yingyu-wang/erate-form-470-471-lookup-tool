@@ -113,12 +113,16 @@ public sealed class PortfolioSession
         ApplyFrnAnnotations();
         ApplyForm470Annotations();
     }
-    public async Task RefreshAsync(IReadOnlyList<LookupKey> queries, IProgress<string>? progress, CancellationToken ct)
+    public Task RefreshAsync(IReadOnlyList<LookupKey> queries, IProgress<string>? progress, CancellationToken ct) =>
+        RefreshCoreAsync(queries, progress, false, ct);
+
+    internal Task RefreshForWatchAsync(IReadOnlyList<LookupKey> queries, CancellationToken ct) =>
+        RefreshCoreAsync(queries, null, true, ct);
+
+    async Task RefreshCoreAsync(IReadOnlyList<LookupKey> queries, IProgress<string>? progress, bool scheduled, CancellationToken ct)
     {
-        Rows = [];
-        Selected.Clear();
-        displayedSequences.Clear();
-        displayedFrnSequences.Clear();
+        if (!scheduled)
+            ClearView();
         var frnAttempted = new HashSet<string>(StringComparer.Ordinal);
         var frnNotes = new List<(string Ben, int Year, string Note)>();
         var revisionNotes = new List<(LookupKey Query, string Note)>();
@@ -127,6 +131,8 @@ public sealed class PortfolioSession
         {
             if (ct.IsCancellationRequested)
             {
+                if (scheduled)
+                    ct.ThrowIfCancellationRequested();
                 Rows.Add(new(query, null, null, "Not started", "", "Canceled before this query."));
                 continue;
             }
@@ -139,11 +145,14 @@ public sealed class PortfolioSession
                 ct.ThrowIfCancellationRequested();
                 if (Store.SaveLive(query, seq, result, ct))
                 {
-                    Rows.AddRange(ToRows(Store.Read(query)!, "Live"));
+                    if (!scheduled)
+                        Rows.AddRange(ToRows(Store.Read(query)!, "Live"));
                     Store.RecordOutcome(query, seq, result.Data.Count == 0 ? "SuccessEmpty" : "Success");
                 }
                 else
                 {
+                    if (scheduled)
+                        throw new InvalidOperationException("Watchlist refresh was superseded. Retry the check.");
                     // A newer observation was saved concurrently, or saved history was
                     // cleared mid-flight: show the current baseline instead of a failure.
                     var current = Store.Read(query);
@@ -155,12 +164,12 @@ public sealed class PortfolioSession
                 }
                 refreshFrn = true;
             }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            catch (OperationCanceledException) when (!scheduled && ct.IsCancellationRequested)
             {
                 Store.RecordOutcome(query, seq, "Cancelled");
                 Rows.Add(new(query, null, null, "Cancelled", "", "Previous saved results retained. Use Open saved to view them."));
             }
-            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or InvalidOperationException)
+            catch (Exception ex) when (!scheduled && ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or InvalidOperationException)
             {
                 Store.RecordOutcome(query, seq, "Failed");
                 Rows.Add(new(query, null, null, "Failed", "", ex.Message + " Previous saved results retained."));
@@ -174,11 +183,11 @@ public sealed class PortfolioSession
                     ct.ThrowIfCancellationRequested();
                     Store.SaveForm470Revisions(query, seq, versions, ct);
                 }
-                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                catch (OperationCanceledException) when (!scheduled && ct.IsCancellationRequested)
                 {
                     revisionNotes.Add((query, Form470Revisions.RefreshCanceledNote));
                 }
-                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or InvalidOperationException)
+                catch (Exception ex) when (!scheduled && ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or InvalidOperationException)
                 {
                     revisionNotes.Add((query, Form470Revisions.RefreshFailedNote + " " + ex.Message));
                 }
@@ -191,11 +200,11 @@ public sealed class PortfolioSession
                     ct.ThrowIfCancellationRequested();
                     Store.SaveFrns(query, seq, frns, ct);
                 }
-                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                catch (OperationCanceledException) when (!scheduled && ct.IsCancellationRequested)
                 {
                     frnNotes.Add((query.Ben, query.Year, "FRN status refresh canceled. Previous FRN snapshot retained."));
                 }
-                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or InvalidOperationException)
+                catch (Exception ex) when (!scheduled && ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or InvalidOperationException)
                 {
                     frnNotes.Add((query.Ben, query.Year, "FRN status refresh failed. Previous FRN snapshot retained. " + ex.Message));
                 }
@@ -207,6 +216,11 @@ public sealed class PortfolioSession
                     await Task.Delay(300, ct);
                 }
                 catch (OperationCanceledException) { }
+        }
+        if (scheduled)
+        {
+            ct.ThrowIfCancellationRequested();
+            return;
         }
         ApplyFrnAnnotations();
         ApplyForm470Annotations();

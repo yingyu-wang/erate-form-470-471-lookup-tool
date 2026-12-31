@@ -222,7 +222,10 @@ public sealed partial class UsacClient : IDisposable
         cacheConnection = new SqliteConnection(connectionString);
         cacheConnection.Open();
         using var command = cacheConnection.CreateCommand();
-        command.CommandText = "CREATE TABLE IF NOT EXISTS query_cache (query_key TEXT PRIMARY KEY, fetched_utc TEXT NOT NULL, payload_json TEXT NOT NULL)";
+        command.CommandText = """
+            CREATE TABLE IF NOT EXISTS query_cache (query_key TEXT PRIMARY KEY, fetched_utc TEXT NOT NULL, payload_json TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS provider_versions (query_key TEXT PRIMARY KEY, revision INTEGER NOT NULL);
+            """;
         command.ExecuteNonQuery();
     }
 
@@ -383,10 +386,10 @@ public sealed partial class UsacClient : IDisposable
             }
         }
 
-        if (!complete)
+        if (!complete || all.Count != count)
         {
             await ForgetCacheAsync(pageKeys, ct).ConfigureAwait(false);
-            throw new InvalidOperationException(ResultLimitMessage);
+            throw new InvalidOperationException(complete ? "USAC returned an incomplete page set. Retry the lookup." : ResultLimitMessage);
         }
 
         string after;
@@ -448,7 +451,7 @@ public sealed partial class UsacClient : IDisposable
             if (!DateTimeOffset.TryParse(reader.GetString(0), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var cachedFetched))
                 return null;
             var age = clock() - cachedFetched;
-            if (age < TimeSpan.Zero || age >= ttl)
+            if (age < TimeSpan.Zero || age >= CacheLifetime(hash))
                 return null;
             try
             {
@@ -466,18 +469,36 @@ public sealed partial class UsacClient : IDisposable
         }
     }
 
-    async Task WriteCacheAsync(string hash, DateTimeOffset fetched, List<UsacRow> rows, CancellationToken ct)
+    async Task WriteCacheAsync(string hash, DateTimeOffset fetched, List<UsacRow> rows, CancellationToken ct, long? revision = null)
     {
         await cacheGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             ThrowIfDisposed();
+            // Guard the comparison and write across clients sharing this SQLite cache.
+            using var tx = revision.HasValue ? cacheConnection.BeginTransaction() : null;
+            if (revision is long version)
+            {
+                using var guard = cacheConnection.CreateCommand();
+                guard.Transaction = tx;
+                guard.CommandText = """
+                    INSERT INTO provider_versions VALUES($key,$version)
+                    ON CONFLICT(query_key) DO UPDATE SET revision=excluded.revision
+                    WHERE excluded.revision >= provider_versions.revision
+                    """;
+                guard.Parameters.AddWithValue("$key", hash);
+                guard.Parameters.AddWithValue("$version", version);
+                if (guard.ExecuteNonQuery() == 0)
+                    return;
+            }
             using var command = cacheConnection.CreateCommand();
+            command.Transaction = tx;
             command.CommandText = "INSERT INTO query_cache(query_key,fetched_utc,payload_json) VALUES($key,$time,$json) ON CONFLICT(query_key) DO UPDATE SET fetched_utc=excluded.fetched_utc,payload_json=excluded.payload_json";
             command.Parameters.AddWithValue("$key", hash);
             command.Parameters.AddWithValue("$time", fetched.ToString("O", CultureInfo.InvariantCulture));
             command.Parameters.AddWithValue("$json", JsonSerializer.Serialize(rows));
             command.ExecuteNonQuery();
+            tx?.Commit();
             PruneExpired();
         }
         finally
@@ -485,6 +506,9 @@ public sealed partial class UsacClient : IDisposable
             cacheGate.Release();
         }
     }
+
+    TimeSpan CacheLifetime(string key) =>
+        key.StartsWith("provider-names:", StringComparison.Ordinal) ? TimeSpan.FromDays(1) : ttl;
 
     void PruneExpired()
     {
@@ -498,7 +522,7 @@ public sealed partial class UsacClient : IDisposable
             {
                 var key = reader.GetString(0);
                 var raw = reader.GetString(1);
-                if (!DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var fetched) || now - fetched >= ttl)
+                if (!DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var fetched) || now - fetched >= CacheLifetime(key))
                     expired.Add(key);
             }
         }
@@ -624,10 +648,10 @@ public sealed partial class UsacClient : IDisposable
             }
         }
 
-        if (!complete)
+        if (!complete || all.Count != count)
         {
             await ForgetCacheAsync(pageKeys, ct).ConfigureAwait(false);
-            throw new InvalidOperationException(ResultLimitMessage);
+            throw new InvalidOperationException(complete ? "USAC returned an incomplete page set. Retry the lookup." : ResultLimitMessage);
         }
 
         string after;
@@ -816,10 +840,10 @@ public sealed partial class UsacClient : IDisposable
             }
         }
 
-        if (!complete)
+        if (!complete || all.Count != count)
         {
             await ForgetCacheAsync(pageKeys, ct).ConfigureAwait(false);
-            throw new InvalidOperationException(ResultLimitMessage);
+            throw new InvalidOperationException(complete ? "USAC returned an incomplete page set. Retry the lookup." : ResultLimitMessage);
         }
 
         string after;
