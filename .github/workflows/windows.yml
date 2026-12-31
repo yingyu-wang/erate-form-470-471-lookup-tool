@@ -60,8 +60,11 @@ jobs:
         run: |
           New-Item -ItemType Directory -Path package -Force | Out-Null
           Copy-Item publish/${{ matrix.rid }}-framework/ERateLookup.exe package/
-          Copy-Item README.md,LICENSE,CONTRIBUTORS.md,THIRD_PARTY_NOTICES.md,RELEASE_NOTES.md package/
-          Copy-Item docs/PORTFOLIO_GUIDE.md package/
+          Copy-Item README.md,LICENSE,CONTRIBUTORS.md,THIRD_PARTY_NOTICES.md,RELEASE_NOTES.md,GITHUB_SETUP.md,VALIDATION.md,MACOS_README.md package/
+          Copy-Item docs package/docs -Recurse
+          Copy-Item docs/PORTFOLIO_GUIDE.md,docs/ALERTS.md package/
+          New-Item -ItemType Directory -Path package/Android -Force | Out-Null
+          Copy-Item Android/README.md package/Android/
           if ('${{ matrix.rid }}' -eq 'win-arm64') {
             Copy-Item docs/WINDOWS_ARM64.md package/
             (Get-Content package/README.md -Raw).Replace('docs/WINDOWS_ARM64.md', 'WINDOWS_ARM64.md') | Set-Content package/README.md
@@ -80,7 +83,9 @@ jobs:
         run: |
           New-Item -ItemType Directory -Path cli-package -Force | Out-Null
           Copy-Item publish/cli-${{ matrix.rid }}/ERateLookup.Cli.exe cli-package/
-          Copy-Item LICENSE,CONTRIBUTORS.md,THIRD_PARTY_NOTICES.md,RELEASE_NOTES.md cli-package/
+          Copy-Item LICENSE,CONTRIBUTORS.md,THIRD_PARTY_NOTICES.md,RELEASE_NOTES.md,GITHUB_SETUP.md cli-package/
+          Copy-Item docs cli-package/docs -Recurse
+          Copy-Item docs/CLI.md,docs/ALERTS.md,docs/PORTFOLIO_GUIDE.md cli-package/
           Compress-Archive -Path cli-package/* -DestinationPath ERateLookup-Cli-${{ matrix.rid }}.zip
           if ('${{ matrix.rid }}' -eq 'win-x64') {
             & .\cli-package\ERateLookup.Cli.exe --help
@@ -125,7 +130,9 @@ jobs:
           mkdir -p "$stage"
           cp -a "publish/cli-$rid/." "$stage/"
           find "$stage" -name '*.pdb' -delete
-          cp LICENSE CONTRIBUTORS.md THIRD_PARTY_NOTICES.md RELEASE_NOTES.md "$stage/"
+          cp LICENSE CONTRIBUTORS.md THIRD_PARTY_NOTICES.md RELEASE_NOTES.md GITHUB_SETUP.md "$stage/"
+          cp -R docs "$stage/docs"
+          cp docs/CLI.md docs/ALERTS.md docs/PORTFOLIO_GUIDE.md "$stage/"
           chmod 755 "$stage/ERateLookup.Cli"
           find "$stage" -type f -name '*.dylib' -exec chmod 755 {} +
           python3 - "$stage" "ERateLookup-Cli-$rid.zip" <<'PY'
@@ -183,7 +190,9 @@ jobs:
           mkdir -p "$stage"
           cp -a "publish/cli-$rid/." "$stage/"
           find "$stage" -name '*.pdb' -delete
-          cp LICENSE CONTRIBUTORS.md THIRD_PARTY_NOTICES.md RELEASE_NOTES.md "$stage/"
+          cp LICENSE CONTRIBUTORS.md THIRD_PARTY_NOTICES.md RELEASE_NOTES.md GITHUB_SETUP.md "$stage/"
+          cp -R docs "$stage/docs"
+          cp docs/CLI.md docs/ALERTS.md docs/PORTFOLIO_GUIDE.md "$stage/"
           chmod 755 "$stage/ERateLookup.Cli"
           archive="ERateLookup-Cli-$rid.tar.gz"
           tar -C cli-package -czf "$archive" "ERateLookup-Cli-$rid"

@@ -28,11 +28,13 @@ if package.exists():
 shutil.copytree(binary_dir, package)
 (package / 'ERateLookup').chmod(0o755)
 for source, target in [('docs/LINUX_INSTALL.md', 'LINUX_INSTALL.md'),
-                       ('docs/PORTFOLIO_GUIDE.md', 'PORTFOLIO_GUIDE.md'),
+                       ('docs/PORTFOLIO_GUIDE.md', 'PORTFOLIO_GUIDE.md'), ('docs/ALERTS.md', 'ALERTS.md'),
+                       ('RELEASE_NOTES.md', 'RELEASE_NOTES.md'), ('GITHUB_SETUP.md', 'GITHUB_SETUP.md'),
                        ('LICENSE', 'LICENSE'), ('CONTRIBUTORS.md', 'CONTRIBUTORS.md'), ('THIRD_PARTY_NOTICES.md', 'THIRD_PARTY_NOTICES.md'),
                        ('Assets/ERateLookup.png', 'ERateLookup.png'),
                        ('LinuxDesktop/install-shortcut.py', 'install-shortcut.py')]:
     shutil.copy2(root / source, package / target)
+shutil.copytree(root / 'docs', package / 'docs')
 (package / 'install-shortcut.py').chmod(0o755)
 archive_dir = root / 'artifacts'
 archive_dir.mkdir(exist_ok=True)

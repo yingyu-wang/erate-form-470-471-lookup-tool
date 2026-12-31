@@ -2,11 +2,22 @@
 
 <img src="Assets/ERateLookup.png" width="96" alt="E-rate Lookup icon">
 
-A portable C#/.NET 10 desktop tool with an Android development preview for finding published certified E-rate Form 470 and Form 471 applications by BEN and funding year. Windows uses Windows Forms; macOS and Linux use Avalonia. All platforms share the lookup, export, budget, and SQLite code.
+A portable C#/.NET 10 desktop tool with an Android development preview for finding published E-rate Form 470 and Form 471 applications, tracking district watchlists, and analyzing applicant and service-provider funding history. Windows uses Windows Forms; macOS and Linux use Avalonia. All platforms share the lookup, export, budget, and SQLite code.
 
-**Source version 1.2.0 · MIT license · Windows x64/ARM64, macOS Arm64/x64, Linux x64/ARM64, and Android preview**
+**Source version 1.3.0 · MIT license · Windows x64/ARM64, macOS Arm64/x64, Linux x64/ARM64, and Android preview**
 
 Release packages are unsigned by design.
+
+## What's new in v1.3.0
+
+| Feature | Windows / macOS / Linux desktop | CLI | Android preview |
+| --- | --- | --- | --- |
+| Daily watchlist change alerts | Copy a scheduled-check command | Run a digest, replay retained changes | Existing portfolio views |
+| Provider intelligence (SPIN or name) | Interactive search, filters, five-year history and FRN details | Search and export with `--provider` / `--spin` | Not added in this release |
+| Applicant ↔ provider drill-down | Open BEN or SPIN history from result rows | Direct lookup by identifier | Existing applicant views |
+| Export and coverage | CSV/Excel filtered tables with source and coverage | Table, CSV, JSON, Excel (provider); text, CSV, JSON (watch) | Existing exports |
+
+The [watchlist alerts and provider intelligence](#watchlist-alerts-and-provider-intelligence-in-v130) section below explains how to get started. See [release notes](RELEASE_NOTES.md), [daily alert scheduling](docs/ALERTS.md), and the [portfolio user guide](docs/PORTFOLIO_GUIDE.md).
 
 ## Download and run
 
@@ -61,6 +72,14 @@ See the [complete Android installation, update, troubleshooting, and USB guide](
 - Use bundled seed data to create the local SQLite database without an initial download.
 
 Successful filing queries are cached for two hours by **BEN + funding year + form type**. Each successful query replaces only its own cache entry. Directory and budget snapshots refresh separately when at least 24 hours old, retaining existing records if refresh fails. USAC query failures are shown as errors rather than reported as no filings.
+
+## Watchlist alerts and provider intelligence in v1.3.0
+
+- **Daily change alerts:** save BENs in a named watchlist, select one funding year and choose **Copy scheduled-check command** in the desktop app. Run the CLI on the same machine as the same user, then configure your operating system's scheduler for one daily check. The digest includes newly observed filings/revisions, FRN status changes, upcoming allowable contract dates and newly confirmed California C2 balances. Text, CSV and JSON are supported; a separate delivery checkpoint does not acknowledge GUI unread changes. Interrupted output retries the original batch with stable delivery IDs, even after membership edits; `--since` replays retained changes without consuming the scheduled cursor. See [daily alerts and scheduling instructions](docs/ALERTS.md).
+- **Provider (SPIN) lookup:** open the new view from **Saved BENs / Watchlists**. Search a nine-digit SPIN or a provider-name substring, choose the matching SPIN, and inspect annual requested funding, distinct BENs, service categories, contracts expiring within 12 months and FRN details. California and five funding years are the default; choose an inclusive range of up to 10 funding years, another state, or **ALL** for explicit nationwide coverage. Apply filters, export the current filtered table to CSV/Excel, or navigate between BEN competitive history and SPIN history using the row links. See [provider lookup and desktop navigation](docs/PORTFOLIO_GUIDE.md#provider-spin-lookup).
+- The CLI also supports `--spin` and `--provider`; see [CLI options](docs/CLI.md). No account, background service, hosted notifications or app-sent email is introduced. The Android preview retains the existing views; new provider and scheduling UI is desktop-only for v1.3.0.
+
+Provider history uses published applicant-reported FRN Status data, not a bid tabulation or independently confirmed award. Missing amounts stay unknown; the funded-request proxy is not an FCDL commitment. Every exported provider row includes the USAC source, coverage timestamp and interpretation.
 
 ## Competitive intelligence in v1.2.0
 
@@ -121,6 +140,20 @@ These shortcuts apply only to local California directory names. They don’t sea
 ## Command line
 
 `ERateLookup.Cli` checks published Form 470 and Form 471 rows from a terminal on Windows, macOS, and Linux. It calls the same read-only USAC lookup as the desktop apps. It does not create, change, certify, or submit a filing. Flags, samples, output formats, exit codes, and build steps are in the [command-line guide](docs/CLI.md). The [latest release](https://github.com/yingyu-wang/erate-form-470-471-lookup-tool/releases/latest) provides separate `ERateLookup-Cli` downloads for Windows, macOS, and Linux.
+
+### v1.3.0 quick start
+
+Run the CLI from its extracted folder on the same computer and user profile as the desktop watchlist. On Windows, use the corresponding `ERateLookup.Cli.exe` executable.
+
+```sh
+ERateLookup.Cli --watch --list "Favorites" --fy 2027 --format json --output alerts.json
+ERateLookup.Cli --provider "AT&T" --fy 2022-2026 --state CA
+ERateLookup.Cli --spin 143004812 --nationwide --service "Internal Connections" --csv --output requests.csv
+```
+
+A scheduled watch returns exit **10** when it produces a digest and **0** when there are no changes. The lookup does not send notifications itself. See [scheduler examples and recovery](docs/ALERTS.md) and [provider options](docs/CLI.md#watchlist-alerts-and-provider-lookup-in-v130).
+
+### Existing filing queries
 
 For downloaded packages, follow [Install and run](docs/CLI.md#install-and-run). The examples below run from a source checkout with the .NET 10 SDK.
 
@@ -220,7 +253,7 @@ current lightweight tag's commit SHA as `expected_tag_sha`. Package metadata mus
 match that version. After all platform builds and checks succeed, the
 `align-release-tag` job waits for approval in the `release-tag-move` environment
 and then moves the lightweight tag onto the build commit. The publisher checks
-that the tag already points at that commit, replaces the seven archives, and
+that the tag already points at that commit, replaces the packages for that version (13 archives for v1.3.0), and
 regenerates `SHA256SUMS.txt`. The release notes record both commit SHAs. Create
 the environment and required reviewers before the first rebuild; see
 [GITHUB_SETUP.md](GITHUB_SETUP.md). Leave `release_tag` blank to generate build

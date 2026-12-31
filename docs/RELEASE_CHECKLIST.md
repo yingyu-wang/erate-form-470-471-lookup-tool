@@ -42,3 +42,16 @@ Every Form 471 lookup calls `Form471Identity.Validate` from `UsacClient.GetFilin
 `ERateCalendar.CurrentFundingYear` (`Core/ERateCalendar.cs`) uses the injected clock's date. July through December are funding year N; January through June are funding year N−1. `UsacClient.NewCycleFundingYears` uses that clock for the new-cycle Form 470 query. The years are not hard-coded `2026` and `2027`.
 
 - [ ] Confirm `FundingYearStartsOnJuly1` and `NewCycleQueryUsesClockInsteadOfHardCodedYears` in `tests/ERateLookup.Tests/FundingYearAndIdentityTests.cs` still pass.
+
+
+## 6. v1.3.0 features and release matrix
+
+Before tagging `v1.3.0`, verify the entire stack in order: Core (#41), CLI (#42), desktop integration (#43), and release preparation. Confirm each PR's exact reviewed head and required CI before merging; verify the combined main head has all four changes and the current commit passes CI. Do not use a partial stack or an earlier build's green status.
+
+- [ ] Version metadata matches 1.3.0 for Windows, macOS, Linux and CLI; Android display version 1.3.0 and version code 130.
+- [ ] Offline Core, CLI and Windows UI regression tests pass; Linux portfolio and provider-window smoke tests launch the packaged app. No unresolved material review findings.
+- [ ] Test scheduled alerts using a named local watchlist: no change, change, explicit replay, failed refresh/output, retry with stable delivery ID, one-year guard and preserved GUI unread state. Verify copied commands in PowerShell and a POSIX shell; do not install a scheduler or send email without the user's action.
+- [ ] Check provider exact SPIN and name disambiguation; California/default and explicit nationwide scope, FY range, status/service filters, annual/by-BEN/by-service/expiring/FRN views, cross-links and matching CSV/Excel output. Verify empty/unknown vs failed lookup and source coverage.
+- [ ] Record Windows, macOS and Linux actual UI/package validation separately from cross-compilation and CI. Android shared Core tests and package build do not establish physical-device testing; retain preview/unsigned caveats and document any outstanding hardware checks.
+- [ ] Confirm the nightly live USAC gate in section 3; if coverage is incomplete, stop and report rather than claim a fully validated release.
+- [ ] Create a new tag only at the verified main commit; do not move an existing tag. Verify the tag-triggered release workflow passes, all 13 platform/CLI packages plus `SHA256SUMS.txt` are present, checksums match, and the release page is the latest version. Record links and provenance.

@@ -1,6 +1,17 @@
 # E-rate Form 470 / 471 Lookup Tool — release notes
 
-## v1.2.0 — Competitive intelligence (pending validation and release)
+## v1.3.0 — Daily change alerts and SPIN reverse lookup
+
+- **Daily watchlist alerts:** schedule the headless CLI using a saved watchlist and funding year. Report newly certified Form 470s, revisions, new Form 471s, FRN status changes, allowable contract dates within the chosen window, and newly confirmed California C2 balances. Output text, JSON or CSV; the CLI uses documented distinct exit codes and does not publish incomplete refreshes.
+- Scheduled delivery has independent per-list and per-year checkpoints. Pending digests survive interruptions and subsequent watchlist edits, re-using stable delivery IDs for deduplication. Explicit replay preserves the scheduled cursor. Desktop unread changes are not acknowledged by scheduled checks. The desktop **Copy scheduled-check command** button copies a shell command; it does not install a scheduler or send email.
+- **Provider-first intelligence:** exact SPIN or provider-name search with disambiguation, scoped applicant state/funding years, and service/status filters. View by BEN, year and service, contracts ending within 12 months, and individual FRNs. Filtered history is paged and prepared in the background; CSV/Excel exports include all filtered records. Navigate to/from BEN competitive history. CLI provider lookup supports table, CSV, JSON and Excel.
+- USAC Form 471 FRN Status data is applicant-reported, not a bid tabulation, verified contract award or confirmed contract price. Unknown amounts stay blank. Provider line-item equipment detail is deferred; BEN competitive intelligence still includes it.
+- Windows, macOS and Linux have the new desktop interface. Android remains a development preview with its existing GUI and an updated package version code (130); no new Android background work or provider UI is included.
+- Desktop and CLI packages are unsigned; macOS packages are not notarized. Android preview uses a generated debug signing key. Verify SHA-256 checksums and review the platform and manual-validation gates in the release checklist. A successful build does not establish physical-device testing.
+
+See [daily alerts](docs/ALERTS.md), [CLI usage](docs/CLI.md), [portfolio guide](docs/PORTFOLIO_GUIDE.md), and [release checklist](docs/RELEASE_CHECKLIST.md).
+
+## v1.2.0 — Competitive intelligence
 
 - Select one saved BEN and ending funding year for five years of published Current FRN/line-item history.
 - Compare annual requested funding, providers by SPIN/service, equipment by manufacturer/model and FRN status, and inspect individual FRNs/line items. Filter and export the active view with source and caveats.

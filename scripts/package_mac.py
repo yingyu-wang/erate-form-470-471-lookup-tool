@@ -56,7 +56,11 @@ with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as z:
         if path.is_dir():
             entry.external_attr |= 0x10
         z.writestr(entry, b'' if path.is_dir() else path.read_bytes())
-    for name in ('MACOS_README.md', 'LICENSE', 'CONTRIBUTORS.md', 'THIRD_PARTY_NOTICES.md', 'RELEASE_NOTES.md'):
+    for name in ('MACOS_README.md', 'LICENSE', 'CONTRIBUTORS.md', 'THIRD_PARTY_NOTICES.md', 'RELEASE_NOTES.md', 'GITHUB_SETUP.md'):
         z.write(root / name, name)
-    z.write(root / 'docs/PORTFOLIO_GUIDE.md', 'PORTFOLIO_GUIDE.md')
+    for path in sorted((root / 'docs').rglob('*')):
+        if path.is_file():
+            z.write(path, path.relative_to(root).as_posix())
+    for name in ('PORTFOLIO_GUIDE.md', 'ALERTS.md'):
+        z.write(root / 'docs' / name, name)
 print(f'{archive}: {archive.stat().st_size:,} bytes')
