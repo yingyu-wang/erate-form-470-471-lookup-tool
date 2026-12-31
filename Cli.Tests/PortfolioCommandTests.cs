@@ -57,11 +57,14 @@ public class PortfolioCommandTests : IDisposable
         Assert.Empty(output.ToString());
         using var json = JsonDocument.Parse(File.ReadAllText(path));
         Assert.Equal("144027", json.RootElement[0].GetProperty("ben").GetString());
+        var delivery = json.RootElement[0].GetProperty("deliveryId").GetString();
+        Assert.False(string.IsNullOrWhiteSpace(delivery));
         Assert.Equal(0, await Run("--watch", "--list", "Favorites", "--fy", "2026"));
         Assert.Empty(output.ToString());
         Assert.Single(store.UnreadChanges(new("144027", 2026, FilingForm.Form470)));
         Assert.Equal(10, await Run("--watch", "--list", "Favorites", "--fy", "2026", "--since", "2020-01-01", "--csv"));
         Assert.Contains("New certified Form 470", output.ToString());
+        Assert.Contains(delivery, output.ToString());
     }
 
     [Fact]

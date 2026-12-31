@@ -97,15 +97,39 @@ public sealed class ProviderHistoryTests : IDisposable
         Assert.Null(report.Years[1].Totals.RequestedFunding);
         Assert.Equal(1, report.Years[1].Totals.MissingFundingRequests);
         Assert.Equal(r, Assert.Single(report.Expiring));
-        var filtered = ProviderAnalytics.Build(history, new(2026, 2, 28), "wan", "denied");
+        var mixed = history[1] with
+        {
+            Requests = [.. history[1].Requests, r with { Frn = "4", ServiceType = "WAN" }, r with { Frn = "5", Status = "Denied" }]
+        };
+        var date = new DateOnly(2026, 2, 28);
+        Assert.Equal(["3", "4"], ProviderAnalytics.Build([mixed], date, service: "wan").Requests.Select(x => x.Frn));
+        Assert.Equal(["3", "5"], ProviderAnalytics.Build([mixed], date, status: "denied").Requests.Select(x => x.Frn));
+        var filtered = ProviderAnalytics.Build([mixed], date, "wan", "denied");
         Assert.Equal(1000m, Assert.Single(filtered.Services).Totals.RequestedFunding);
         Assert.Equal("2", Assert.Single(filtered.Applicants).Key);
+    }
+
+    [Fact]
+    public async Task StaleDirectoryWriteCannotReplaceNewerRevisionAcrossClients()
+    {
+        var handler = new Handler { Revision = 124 };
+        using var http = new HttpClient(handler);
+        using var newer = new UsacClient(http, dir);
+        using var older = new UsacClient(http, dir);
+        var expected = await newer.FindProvidersAsync("O'Neil", scope, true);
+        handler.Revision = 123;
+        var stale = await older.FindProvidersAsync("O'Neil", scope, true);
+        Assert.NotEqual(expected.Data[0].Names, stale.Data[0].Names);
+        var cached = await newer.FindProvidersAsync("O'Neil", scope);
+        Assert.True(cached.FromCache);
+        Assert.Equal(expected.Data, cached.Data);
     }
 
     sealed class Handler : HttpMessageHandler
     {
         public List<string> Urls { get; } = [];
         public int Count { get; set; } = 1;
+        public int Revision { get; set; } = 123;
         public bool Truncate { get; set; }
         public bool Fail { get; set; }
         public string ReturnedSpin { get; set; } = Spin;
@@ -116,7 +140,7 @@ public sealed class ProviderHistoryTests : IDisposable
             if (Fail)
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest));
             var offset = url.Contains("$offset=1000") ? 1000 : 0;
-            string body = url.Contains("/api/views/") ? """{"rowsUpdatedAt":123}""" :
+            string body = url.Contains("/api/views/") ? JsonSerializer.Serialize(new { rowsUpdatedAt = Revision }) :
                 url.Contains("count(*)") ? JsonSerializer.Serialize(new[] { new { count = Count } }) :
                 url.Contains("$group=") ? """
                     [{"provider_spin":"143004812","spin_name":"O'Neil"},{"provider_spin":"143004812","spin_name":"O'Neil Inc"},
@@ -133,6 +157,8 @@ public sealed class ProviderHistoryTests : IDisposable
                             application_number = "261000000",
                             funding_request_number = i.ToString()
                         }));
+            if (Revision == 124)
+                body = body.Replace("O'Neil", "O'Neil New");
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) });
         }
     }

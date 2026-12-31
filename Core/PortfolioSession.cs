@@ -121,10 +121,8 @@ public sealed class PortfolioSession
 
     async Task RefreshCoreAsync(IReadOnlyList<LookupKey> queries, IProgress<string>? progress, bool scheduled, CancellationToken ct)
     {
-        Rows = [];
-        Selected.Clear();
-        displayedSequences.Clear();
-        displayedFrnSequences.Clear();
+        if (!scheduled)
+            ClearView();
         var frnAttempted = new HashSet<string>(StringComparer.Ordinal);
         var frnNotes = new List<(string Ben, int Year, string Note)>();
         var revisionNotes = new List<(LookupKey Query, string Note)>();

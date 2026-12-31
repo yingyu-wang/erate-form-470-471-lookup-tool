@@ -155,9 +155,9 @@ public static partial class CliCommand
                 writer.WriteLine(JsonSerializer.Serialize(rows, JsonOptions));
             else
             {
-                string[] header = ["BEN", "District", "FY", "Kind", "ApplicationOrFrn", "ObservedAt", "Detail", "Source"];
+                string[] header = ["BEN", "District", "FY", "Kind", "ApplicationOrFrn", "ObservedAt", "Detail", "Source", "DeliveryId"];
                 var data = rows.Select(r => new[] { r.Ben, r.District, r.Year.ToString(CultureInfo.InvariantCulture),
-                    r.Kind, r.ApplicationOrFrn, r.ObservedAt.UtcDateTime.ToString("O", CultureInfo.InvariantCulture), r.Detail, r.Source });
+                    r.Kind, r.ApplicationOrFrn, r.ObservedAt.UtcDateTime.ToString("O", CultureInfo.InvariantCulture), r.Detail, r.Source, r.DeliveryId });
                 if (format == "csv")
                     DataExporter.WriteCsv(writer, data.Prepend(header), ct);
                 else

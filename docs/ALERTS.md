@@ -27,7 +27,11 @@ The default funding year starts July 1. Specify the next year to track upcoming 
 
 The first refresh establishes missing baselines. Existing saved snapshots can already yield changes, and dates already in the window can appear immediately. The first observed C2 balance is a baseline. Observation times describe local detection, not a USAC revision timestamp. Failures produce no partial USAC digest. A later run can recover saved changes even if earlier BENs refreshed successfully. Check the exit code before reading a file left by a previous run.
 
-Scheduled delivery is tracked per list and funding year, independently of **Mark changes read** in the GUI. `--since YYYY-MM-DD` replays retained observations from midnight UTC inclusive. Acknowledged events can be pruned after 90 days and reminders are retained for at least 90 days. The app cannot reconstruct changes between observations. Clearing saved history resets delivery tracking. Avoid running two instances of the same check at once.
+Scheduled delivery is tracked per list and funding year, independently of **Mark changes read** in the GUI. `--since YYYY-MM-DD` replays retained observations from midnight UTC inclusive. Acknowledged events can be pruned after 90 days and reminders are retained for at least 90 days. The app cannot reconstruct changes between observations. Explicit replays leave scheduled delivery unchanged. Clearing saved history resets delivery tracking.
+
+### Recovering interrupted output
+
+The check saves a pending batch before writing. After an interrupted delivery, the next standard run retries that batch first. It uses the same delivery IDs, even if a process stopped after output reached the consumer. File replacement is atomic. For stdout and downstream automation, use the delivery ID to ignore repeats. JSON calls the field `deliveryId`, CSV calls it `DeliveryId`, and text puts it last. Run another check after a retry for newer observations. Avoid running two instances of the same check at once.
 
 ## Windows Task Scheduler
 
