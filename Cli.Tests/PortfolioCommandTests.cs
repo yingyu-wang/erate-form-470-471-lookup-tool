@@ -71,10 +71,15 @@ public class PortfolioCommandTests : IDisposable
     public async Task WatchAcceptsExplicitPrefixedListName()
     {
         var store = Setup();
+        store.RemoveEntry("favorites", "144027");
+        store.SaveEntry("favorites", new("143662", "Other district", ""));
         var list = store.CreateList("--Schools");
-        store.SaveEntry(list.Id, new("144027", "District", ""));
+        store.SaveEntry(list.Id, new("144027", "Selected district", ""));
         Assert.Equal(10, await Run("--watch", "--list=--Schools", "--fy", "2026"));
+        Assert.Contains("144027 | Selected district", output.ToString());
         Assert.Contains("New certified Form 470", output.ToString());
+        Assert.DoesNotContain("143662", output.ToString());
+        Assert.DoesNotContain(handler.Urls, u => u.Contains("143662"));
     }
 
     [Fact]
@@ -99,7 +104,8 @@ public class PortfolioCommandTests : IDisposable
         handler.Provider = true;
         Assert.Equal(0, await Run("--spin", "143004812", "--fy", "2026", "--service", "internal", "--status", "funded", "--json"));
         using var doc = JsonDocument.Parse(output.ToString());
-        var row = doc.RootElement[0];
+        var row = Assert.Single(doc.RootElement.EnumerateArray());
+        Assert.Equal("262", row.GetProperty("FRN").GetString());
         Assert.Equal("144027", row.GetProperty("BEN").GetString());
         Assert.Equal("", row.GetProperty("Requested funding").GetString());
         Assert.Contains("qdmp-ygft", row.GetProperty("Source").GetString());
@@ -116,12 +122,24 @@ public class PortfolioCommandTests : IDisposable
         Assert.Contains("143004813", output.ToString());
         Assert.Contains("--spin", error.ToString());
         Assert.DoesNotContain(handler.Urls, u => u.Contains("count(*)") || u.Contains("state='CA'"));
+        Assert.Contains(handler.Urls, u => u.Contains("$group=") && u.Contains("contains(upper(spin_name),'EXAMPLE')"));
+    }
+
+    [Fact]
+    public async Task TextProviderOutputSanitizesControlCharacters()
+    {
+        handler.Provider = true;
+        handler.ControlCharacterInName = true;
+        Assert.Equal(0, await Run("--spin", "143004812", "--fy", "2026", "--service", "internal"));
+        Assert.Contains("Sample District", output.ToString());
+        Assert.DoesNotContain(output.ToString(), c => char.IsControl(c) && c is not ('\r' or '\n'));
     }
 
     sealed class Handler : HttpMessageHandler
     {
         public bool Fail { get; set; }
         public bool Provider { get; set; }
+        public bool ControlCharacterInName { get; set; }
         public List<string> Urls { get; } = [];
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
@@ -131,9 +149,21 @@ public class PortfolioCommandTests : IDisposable
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest));
             var hasRows = Provider || url.Contains(UsacSources.Form470Dataset);
             var body = url.Contains("/api/views/") ? """{"rowsUpdatedAt":123}""" :
-                url.Contains("count(*)") ? hasRows ? """[{"count":"1"}]""" : """[{"count":"0"}]""" :
+                url.Contains("count(*)") ? Provider ? """[{"count":"2"}]""" : hasRows ? """[{"count":"1"}]""" : """[{"count":"0"}]""" :
                 url.Contains("$group=") ? """[{"provider_spin":"143004812","spin_name":"Example"},{"provider_spin":"143004813","spin_name":"Example Ltd"}]""" :
-                Provider ? """[{"application_number":"261","funding_request_number":"262","billed_entity_number":"144027","billed_entity_state":"CA","form_version":"Current","provider_spin":"143004812","funding_year":"2026","filing_status":"Funded","service_type":"Internal Connections"}]""" :
+                Provider ? JsonSerializer.Serialize(new[] { "Internal Connections", "Data Transmission and Internet Access" }.Select((service, i) => new
+                {
+                    application_number = "261",
+                    funding_request_number = (262 + i).ToString(),
+                    billed_entity_number = "144027",
+                    billed_entity_name = ControlCharacterInName ? "Sample\u0007District" : "Sample District",
+                    billed_entity_state = "CA",
+                    form_version = "Current",
+                    provider_spin = "143004812",
+                    funding_year = "2026",
+                    filing_status = "Funded",
+                    service_type = service
+                })) :
                 hasRows ? """[{"application_number":"47001","billed_entity_number":"144027","form_version":"Current","fcc_form_470_status":"Certified"}]""" : "[]";
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) });
         }
