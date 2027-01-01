@@ -142,8 +142,8 @@ public sealed class MainWindow : Window
         var screen = Screens.ScreenFromVisual(this) ?? Screens.Primary;
         if (screen is null)
             return;
-        var maxWidth = Math.Max(320, screen.WorkingArea.Width / RenderScaling - 24);
-        var maxHeight = Math.Max(320, screen.WorkingArea.Height / RenderScaling - 48);
+        var maxWidth = Math.Max(1, screen.WorkingArea.Width / RenderScaling - 24);
+        var maxHeight = Math.Max(1, screen.WorkingArea.Height / RenderScaling - 48);
         MinWidth = Math.Min(1024, maxWidth);
         MinHeight = Math.Min(700, maxHeight);
         Width = Math.Min(Width, maxWidth);

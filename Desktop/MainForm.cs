@@ -149,8 +149,8 @@ public sealed class MainForm : Form
     {
         var area = Screen.FromControl(this).WorkingArea;
         var scale = DeviceDpi / 96d;
-        var maxWidth = Math.Max(320, (int)(area.Width / scale) - 24);
-        var maxHeight = Math.Max(320, (int)(area.Height / scale) - 48);
+        var maxWidth = Math.Max(1, (int)(area.Width / scale) - 24);
+        var maxHeight = Math.Max(1, (int)(area.Height / scale) - 48);
         MinimumSize = new Size(Math.Min(1040, maxWidth), Math.Min(700, maxHeight));
         Size = new Size(Math.Min(Width, maxWidth), Math.Min(Height, maxHeight));
     }
