@@ -67,7 +67,7 @@ public sealed class MainWindow : Window
 
     public MainWindow(bool refreshOnOpen = true)
     {
-        Title = "E-rate · Form 470 / 471 Lookup"; Width = 1320; Height = 900; MinWidth = 1024; MinHeight = 700;
+        Title = "E-rate · Form 470 / 471 Lookup"; Width = 1320; Height = 900; MinWidth = 480; MinHeight = 360;
         FontFamily = new FontFamily(OperatingSystem.IsLinux() ? "DejaVu Sans" : "Arial"); FontSize = 14;
         var cache = OperatingSystem.IsMacOS() ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "ERateLookup", "cache") : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ERateLookup", "cache");
         portfolioDirectory = Path.GetDirectoryName(cache)!;
@@ -119,7 +119,8 @@ public sealed class MainWindow : Window
         foreach (var b in new[] { open, revisions, all, none, export, sync, windowInfo }) { buttons.Add(b); actions.Children.Add(b); }
         actions.Children.Add(themeLabel); actions.Children.Add(theme); Add(actions, 7);
         Add(Text($"Filing cache: 2 hours. Refresh live bypasses it. Names search the local California directory.\nHold {(OperatingSystem.IsMacOS() ? "Command (⌘)" : "Ctrl")} to select individual rows; Shift selects a range. USAC data may lag EPC submissions."), 8); Add(windowNotice, 9);
-        Content = root; buttons.AddRange(new[] { search, refresh, choose }); ApplyTheme(); ready = true;
+        Content = new ScrollViewer { Content = root, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        buttons.AddRange(new[] { search, refresh, choose }); ApplyTheme(); ready = true;
         search.Click += async (_, _) => await SearchAsync(false); refresh.Click += async (_, _) => await SearchAsync(true); choose.Click += async (_, _) => await ChooseAsync();
         matches.DoubleTapped += async (_, _) => await ChooseAsync();
         matches.SelectionChanged += (_, _) => UpdateMatchSelection(); saveMatches.Click += async (_, _) => await AddMatchesToWatchlistAsync();
@@ -130,12 +131,24 @@ public sealed class MainWindow : Window
         grid.SelectionChanged += (_, _) => UpdateSelection(); all.Click += (_, _) => { grid.SelectedItems.Clear(); foreach (var row in results) grid.SelectedItems.Add(row); }; none.Click += (_, _) => grid.SelectedItems.Clear();
         open.Click += async (_, _) => await OpenAsync(); revisions.Click += async (_, _) => await ShowRevisionsAsync(); grid.DoubleTapped += async (_, _) => await OpenAsync(); export.Click += async (_, _) => await ExportAsync(); sync.Click += async (_, _) => await SyncAsync(true); windowInfo.Click += async (_, _) => await WindowNoticeAsync(true);
         theme.SelectionChanged += (_, _) => { if (!ready) return; ApplyTheme(); try { File.WriteAllText(themePath, theme.SelectedItem as string ?? "Mint Glass"); } catch (IOException) { } catch (UnauthorizedAccessException) { } };
-        Opened += async (_, _) => { budget.Text = "California directory / C2 snapshot: " + directory.LastUpdated; if (refreshOnOpen && directory.NeedsRefresh) await SyncAsync(false); };
+        Opened += async (_, _) => { FitToWorkingArea(); budget.Text = "California directory / C2 snapshot: " + directory.LastUpdated; if (refreshOnOpen && directory.NeedsRefresh) await SyncAsync(false); };
         Closed += (_, _) => { typing.Stop(); lifetime.Cancel(); client.Dispose(); http.Dispose(); backdrop?.Dispose(); }; UpdateSelection();
     }
     private static Button Button(string text) => new() { Content = text, Padding = new Thickness(12, 8), Margin = new Thickness(0, 0, 8, 6) };
     private static TextBlock Text(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap };
     private void Add(Control control, int row) { Grid.SetRow(control, row); root.Children.Add(control); }
+    private void FitToWorkingArea()
+    {
+        var screen = Screens.ScreenFromVisual(this) ?? Screens.Primary;
+        if (screen is null)
+            return;
+        var maxWidth = Math.Max(320, screen.WorkingArea.Width / RenderScaling - 24);
+        var maxHeight = Math.Max(320, screen.WorkingArea.Height / RenderScaling - 48);
+        MinWidth = Math.Min(1024, maxWidth);
+        MinHeight = Math.Min(700, maxHeight);
+        Width = Math.Min(Width, maxWidth);
+        Height = Math.Min(Height, maxHeight);
+    }
     private void AddInput(Grid grid, Control control, string label, int column)
     { var p = new StackPanel { Spacing = 5, Margin = new Thickness(10, 0, 0, 0) }; var caption = Text(label); caption.Tag = "muted"; caption.FontSize = 11; caption.FontWeight = FontWeight.Bold; themeLabels.Add(caption); p.Children.Add(caption); p.Children.Add(control); Grid.SetColumn(p, column); grid.Children.Add(p); }
     private static Grid OrbitGraphic()

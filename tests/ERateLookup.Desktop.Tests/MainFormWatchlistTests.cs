@@ -68,6 +68,12 @@ public class MainFormWatchlistTests
             {
                 try
                 {
+                    var viewport = Field<TableLayoutPanel>(form, "layout");
+                    var workArea = Screen.FromControl(form).WorkingArea;
+                    var scale = form.DeviceDpi / 96d;
+                    Check(viewport.AutoScroll, "Main lookup content remains scrollable at reduced window sizes");
+                    Check(form.MinimumSize.Width <= workArea.Width / scale && form.MinimumSize.Height <= workArea.Height / scale,
+                        "Main window minimum adapts to the available display work area");
                     Field<ComboBox>(form, "year").SelectedItem = 2025;
                     Field<TextBox>(form, "customer").Text = "First";
                     await InvokeAsync(form, "SearchAsync", false);

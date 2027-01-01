@@ -63,7 +63,7 @@ public sealed class MainForm : Form
     {
         using (var iconStream = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("ERateLookup.ico"))
             if (iconStream is not null) Icon = new Icon(iconStream);
-        Text = "E-rate · Form 470 / 471 Lookup"; Width = 1320; Height = 860; MinimumSize = new Size(1040, 700); StartPosition = FormStartPosition.CenterScreen; Font = new Font("Segoe UI", 10);
+        Text = "E-rate · Form 470 / 471 Lookup"; Width = 1320; Height = 860; MinimumSize = new Size(480, 360); StartPosition = FormStartPosition.CenterScreen; Font = new Font("Segoe UI", 10);
         BackColor = Color.FromArgb(11, 18, 32); DoubleBuffered = true;
         ForeColor = Color.FromArgb(237, 245, 250);
         http.DefaultRequestHeaders.UserAgent.ParseAdd("ERateLookup/2.0");
@@ -74,7 +74,7 @@ public sealed class MainForm : Form
             if (asset is not null) { using var loaded = Image.FromStream(asset); backgroundAsset = new Bitmap(loaded); }
         client = new(http, cache); filingWindow = new(http, cache); directory = new(http, cache); directory.LoadSeedIfEmpty(); screen = new(client, directory, filingWindow, LookupSurface.Windows); state.Text = "CA"; state.ReadOnly = true;
         for (var y = 2027; y >= 2016; y--) year.Items.Add(y); year.SelectedItem = 2027;
-        layout = new() { BackColor = Color.Transparent, Dock = DockStyle.Fill, Padding = new Padding(24), ColumnCount = 1, RowCount = 10 }; Controls.Add(layout);
+        layout = new() { BackColor = Color.Transparent, Dock = DockStyle.Fill, Padding = new Padding(24), ColumnCount = 1, RowCount = 10, AutoScroll = true }; Controls.Add(layout);
         layout.RowStyles.Add(new(SizeType.AutoSize)); layout.RowStyles.Add(new(SizeType.AutoSize)); layout.RowStyles.Add(new(SizeType.AutoSize)); layout.RowStyles.Add(new(SizeType.AutoSize)); layout.RowStyles.Add(new(SizeType.Absolute, 0)); layout.RowStyles.Add(new(SizeType.Percent, 100)); layout.RowStyles.Add(new(SizeType.AutoSize)); layout.RowStyles.Add(new(SizeType.AutoSize)); layout.RowStyles.Add(new(SizeType.AutoSize)); layout.RowStyles.Add(new(SizeType.AutoSize));
         headerSurface.AutoSize = true;
         headerSurface.MinimumSize = new Size(0, 146);
@@ -139,11 +139,20 @@ public sealed class MainForm : Form
         };
         syncDirectory.Click += async (_, _) => await SyncDirectoryAsync(true);
         layout.Controls.Add(windowBanner, 0, 9); windowInfo.Click += async (_, _) => await ShowWindowNoticeAsync(true);
-        Shown += async (_, _) => { budget.Text = "California directory / C2 data snapshot: " + directory.LastUpdated; if (directory.NeedsRefresh) await SyncDirectoryAsync(false); };
+        Shown += async (_, _) => { FitToWorkingArea(); budget.Text = "California directory / C2 data snapshot: " + directory.LastUpdated; if (directory.NeedsRefresh) await SyncDirectoryAsync(false); };
         themePicker.SelectedIndexChanged += (_, _) => ApplyTheme(themePicker.SelectedItem as string ?? "Mint Glass", true);
         var saved = "Midnight"; try { if (File.Exists(settingsPath)) saved = File.ReadAllText(settingsPath).Trim(); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         themePicker.SelectedItem = themePicker.Items.Contains(saved) ? saved : "Midnight";
         FormClosing += (_, _) => { typingTimer.Stop(); lifetime.Cancel(); }; FormClosed += (_, _) => ReleaseRuntime(); UpdateSelection();
+    }
+    private void FitToWorkingArea()
+    {
+        var area = Screen.FromControl(this).WorkingArea;
+        var scale = DeviceDpi / 96d;
+        var maxWidth = Math.Max(320, (int)(area.Width / scale) - 24);
+        var maxHeight = Math.Max(320, (int)(area.Height / scale) - 48);
+        MinimumSize = new Size(Math.Min(1040, maxWidth), Math.Min(700, maxHeight));
+        Size = new Size(Math.Min(Width, maxWidth), Math.Min(Height, maxHeight));
     }
     int runtimeReleased;
     void ReleaseRuntime()
