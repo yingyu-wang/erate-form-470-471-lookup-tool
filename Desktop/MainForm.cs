@@ -42,9 +42,12 @@ public sealed class MainForm : Form
     private bool syncing;
     private bool? hasCycle470;
     private readonly ComboBox themePicker = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 135 };
-    private string activeTheme = "Mint Glass";
+    private string activeTheme = "Midnight";
     private string settingsPath = "";
     private Image? backgroundAsset;
+    private readonly Panel headerSurface = new() { Dock = DockStyle.Fill, Padding = new Padding(18), Margin = new Padding(0, 0, 0, 14) };
+    private readonly Panel searchSurface = new() { Dock = DockStyle.Fill, Padding = new Padding(10), Margin = new Padding(0, 0, 0, 8) };
+    private readonly DashboardOrbit heroGraphic = new();
     private bool lookupComplete;
     private DateTimeOffset lookupFetched;
 
@@ -60,9 +63,9 @@ public sealed class MainForm : Form
     {
         using (var iconStream = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("ERateLookup.ico"))
             if (iconStream is not null) Icon = new Icon(iconStream);
-        Text = "E-rate · Form 470 / 471 Lookup"; Width = 1160; Height = 760; MinimumSize = new Size(850, 550); StartPosition = FormStartPosition.CenterScreen; Font = new Font("Segoe UI", 10);
-        BackColor = Color.FromArgb(232, 244, 240); DoubleBuffered = true;
-        ForeColor = Color.FromArgb(23, 48, 44);
+        Text = "E-rate · Form 470 / 471 Lookup"; Width = 1320; Height = 860; MinimumSize = new Size(480, 360); StartPosition = FormStartPosition.CenterScreen; Font = new Font("Segoe UI", 10);
+        BackColor = Color.FromArgb(11, 18, 32); DoubleBuffered = true;
+        ForeColor = Color.FromArgb(237, 245, 250);
         http.DefaultRequestHeaders.UserAgent.ParseAdd("ERateLookup/2.0");
         portfolioDirectory = dataDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ERate470LookupDotNet");
         var cache = Path.Combine(portfolioDirectory, "cache");
@@ -71,14 +74,32 @@ public sealed class MainForm : Form
             if (asset is not null) { using var loaded = Image.FromStream(asset); backgroundAsset = new Bitmap(loaded); }
         client = new(http, cache); filingWindow = new(http, cache); directory = new(http, cache); directory.LoadSeedIfEmpty(); screen = new(client, directory, filingWindow, LookupSurface.Windows); state.Text = "CA"; state.ReadOnly = true;
         for (var y = 2027; y >= 2016; y--) year.Items.Add(y); year.SelectedItem = 2027;
-        layout = new() { BackColor = Color.Transparent, Dock = DockStyle.Fill, Padding = new Padding(24), ColumnCount = 1, RowCount = 10 }; Controls.Add(layout);
+        layout = new() { BackColor = Color.Transparent, Dock = DockStyle.Fill, Padding = new Padding(24), ColumnCount = 1, RowCount = 10, AutoScroll = true }; Controls.Add(layout);
         layout.RowStyles.Add(new(SizeType.AutoSize)); layout.RowStyles.Add(new(SizeType.AutoSize)); layout.RowStyles.Add(new(SizeType.AutoSize)); layout.RowStyles.Add(new(SizeType.AutoSize)); layout.RowStyles.Add(new(SizeType.Absolute, 0)); layout.RowStyles.Add(new(SizeType.Percent, 100)); layout.RowStyles.Add(new(SizeType.AutoSize)); layout.RowStyles.Add(new(SizeType.AutoSize)); layout.RowStyles.Add(new(SizeType.AutoSize)); layout.RowStyles.Add(new(SizeType.AutoSize));
-        var title = new ShadowLabel() { ForeColor = Color.FromArgb(16, 65, 56), BackColor = Color.Transparent, Text = "Has your customer filed?", Font = new Font("Segoe UI", 26, FontStyle.Bold), AutoSize = true, Margin = new Padding(0, 0, 0, 18) }; layout.Controls.Add(title, 0, 0);
-        var inputs = new TableLayoutPanel() { Dock = DockStyle.Fill, ColumnCount = 6, RowCount = 2, AutoSize = true }; inputs.ColumnStyles.Add(new(SizeType.Percent, 100)); for (var i = 1; i < 6; i++) inputs.ColumnStyles.Add(new(SizeType.AutoSize));
-        inputs.Controls.Add(new Label() { Text = "BEN or customer name", AutoSize = true }, 0, 0); inputs.Controls.Add(new Label() { Text = "Funding year", AutoSize = true }, 1, 0); inputs.Controls.Add(new Label() { Text = "State (optional)", AutoSize = true }, 2, 0);
+        headerSurface.AutoSize = true;
+        headerSurface.MinimumSize = new Size(0, 146);
+        searchSurface.AutoSize = true;
+        var title = new ShadowLabel() { ForeColor = Color.FromArgb(237, 245, 250), BackColor = Color.Transparent, Text = "E-rate filing lookup", Font = new Font("Segoe UI", 25, FontStyle.Bold), AutoSize = true, Margin = new Padding(0, 0, 0, 2) };
+        var intro = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = Color.Transparent, Margin = Padding.Empty };
+        intro.Controls.Add(new Label { Text = "ERATE WORKSPACE  ·  PUBLIC USAC DATA", AutoSize = true, ForeColor = Color.FromArgb(57, 217, 234), Font = new Font("Segoe UI", 9, FontStyle.Bold), Margin = new Padding(0, 0, 0, 7), Tag = "accent" });
+        intro.Controls.Add(title);
+        intro.Controls.Add(new Label { Text = "Find published Form 470 and Form 471 applications by BEN or California district.", AutoSize = true, ForeColor = Color.FromArgb(164, 183, 202), Margin = new Padding(0, 2, 0, 0), Tag = "muted" });
+        headerSurface.Controls.Add(intro);
+        heroGraphic.Dock = DockStyle.Right;
+        heroGraphic.ForeColor = Color.FromArgb(237, 245, 250);
+        headerSurface.Controls.Add(heroGraphic);
+        layout.Controls.Add(headerSurface, 0, 0);
+        var inputs = new TableLayoutPanel() { Dock = DockStyle.Fill, ColumnCount = 6, RowCount = 2, AutoSize = true, Padding = new Padding(4) }; inputs.ColumnStyles.Add(new(SizeType.Percent, 100)); for (var i = 1; i < 6; i++) inputs.ColumnStyles.Add(new(SizeType.AutoSize));
+        inputs.Controls.Add(new Label() { Text = "BEN or customer name", AutoSize = true, ForeColor = Color.FromArgb(164, 183, 202), Font = new Font("Segoe UI", 9, FontStyle.Bold), Margin = new Padding(3, 0, 3, 5) }, 0, 0); inputs.Controls.Add(new Label() { Text = "Funding year", AutoSize = true, ForeColor = Color.FromArgb(164, 183, 202), Font = new Font("Segoe UI", 9, FontStyle.Bold), Margin = new Padding(3, 0, 3, 5) }, 1, 0); inputs.Controls.Add(new Label() { Text = "State", AutoSize = true, ForeColor = Color.FromArgb(164, 183, 202), Font = new Font("Segoe UI", 9, FontStyle.Bold), Margin = new Padding(3, 0, 3, 5) }, 2, 0);
         formPicker.Items.AddRange(new object[] { FilingForm.Form470, FilingForm.Form471 }); formPicker.Format += (_, e) => e.Value = $"Form {(int)(FilingForm)e.ListItem!}"; formPicker.FormattingEnabled = true; formPicker.SelectedIndex = 0;
-        inputs.Controls.Add(new Label() { Text = "Form", AutoSize = true }, 3, 0); inputs.Controls.Add(formPicker, 3, 1);
-        inputs.Controls.Add(customer, 0, 1); inputs.Controls.Add(year, 1, 1); inputs.Controls.Add(state, 2, 1); inputs.Controls.Add(search, 4, 1); inputs.Controls.Add(refresh, 5, 1); layout.Controls.Add(inputs, 0, 1); layout.Controls.Add(status, 0, 2);
+        inputs.Controls.Add(new Label() { Text = "Form", AutoSize = true, ForeColor = Color.FromArgb(164, 183, 202), Font = new Font("Segoe UI", 9, FontStyle.Bold), Margin = new Padding(3, 0, 3, 5) }, 3, 0); inputs.Controls.Add(formPicker, 3, 1);
+        inputs.Controls.Add(customer, 0, 1); inputs.Controls.Add(year, 1, 1); inputs.Controls.Add(state, 2, 1); inputs.Controls.Add(search, 4, 1); inputs.Controls.Add(refresh, 5, 1);
+        searchSurface.Controls.Add(inputs);
+        layout.Controls.Add(searchSurface, 0, 1);
+        status.Text = "Enter a BEN or customer name. Funding year defaults to 2027.";
+        status.ForeColor = Color.FromArgb(57, 217, 234);
+        status.Font = new Font("Segoe UI", 10, FontStyle.Bold);
+        layout.Controls.Add(status, 0, 2);
         var matchActions = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true }; matchActions.Controls.Add(choose); matchActions.Controls.Add(saveMatches); matchActions.Controls.Add(matchSelection);
         matchGroup.Controls.Add(matches); matchGroup.Controls.Add(matchActions); layout.Controls.Add(budget, 0, 3); layout.Controls.Add(matchGroup, 0, 4); layout.Controls.Add(grid, 0, 5); layout.Controls.Add(details, 0, 6);
         foreach (var c in new[] { ("Number", "Form 470", 120), ("Certified", "Certified date", 115), ("Status", "Status", 145), ("Name", "Customer", 230), ("Services", "Requested services", 400) }) grid.Columns.Add(new DataGridViewTextBoxColumn() { Name = c.Item1, DataPropertyName = c.Item1, HeaderText = c.Item2, Width = c.Item3, AutoSizeMode = c.Item1 == "Services" ? DataGridViewAutoSizeColumnMode.Fill : DataGridViewAutoSizeColumnMode.None });
@@ -88,15 +109,17 @@ public sealed class MainForm : Form
         actions.Controls.Add(saveBen);
         saveBen.Click += (_, _) => AddBenToWatchlist(); actions.Controls.Add(open); actions.Controls.Add(revisions); actions.Controls.Add(selectAll); actions.Controls.Add(unselectAll); actions.Controls.Add(selectionCount); actions.Controls.Add(export); actions.Controls.Add(syncDirectory); actions.Controls.Add(windowInfo);
         actions.Controls.Add(new Label() { Text = "Theme", AutoSize = true, Margin = new Padding(15, 10, 5, 0) }); themePicker.Items.AddRange(new object[] { "Mint Glass", "Midnight", "Classic" }); actions.Controls.Add(themePicker); layout.Controls.Add(actions, 0, 7);
-        layout.Controls.Add(new Label() { Text = "SQLite cache lasts 2 hours. Refresh live bypasses it. USAC publication may lag EPC submissions.\nNames search the local California entity directory as you type. Budget amounts are pre-discount; committed is not disbursed.", AutoSize = true, ForeColor = Color.DimGray, Margin = new Padding(0, 16, 0, 0) }, 0, 8);
-        status.ForeColor = Color.FromArgb(33, 76, 66); status.Font = new Font("Segoe UI", 10, FontStyle.Bold); status.BackColor = Color.Transparent;
-        grid.EnableHeadersVisualStyles = false; grid.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(222, 239, 234); grid.ColumnHeadersDefaultCellStyle.ForeColor = Color.FromArgb(20, 60, 50); grid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 10, FontStyle.Bold); grid.ColumnHeadersHeight = 36;
-        grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(208, 232, 223); grid.DefaultCellStyle.SelectionForeColor = Color.FromArgb(14, 54, 43); grid.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(245, 250, 247); grid.GridColor = Color.FromArgb(225, 234, 229); grid.RowTemplate.Height = 32;
+        layout.Controls.Add(new Label() { Text = "SQLite cache lasts 2 hours. Refresh live bypasses it. USAC publication may lag EPC submissions.\nNames search the local California entity directory as you type. Budget amounts are pre-discount; committed is not disbursed.", AutoSize = true, ForeColor = Color.FromArgb(145, 164, 183), Margin = new Padding(0, 12, 0, 0) }, 0, 8);
+        status.BackColor = Color.Transparent;
+        grid.EnableHeadersVisualStyles = false; grid.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(29, 48, 70); grid.ColumnHeadersDefaultCellStyle.ForeColor = Color.FromArgb(237, 245, 250); grid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 10, FontStyle.Bold); grid.ColumnHeadersHeight = 40;
+        grid.DefaultCellStyle.BackColor = Color.FromArgb(17, 28, 44); grid.DefaultCellStyle.ForeColor = Color.FromArgb(237, 245, 250); grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(42, 94, 108); grid.DefaultCellStyle.SelectionForeColor = Color.White; grid.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(21, 34, 52); grid.GridColor = Color.FromArgb(37, 54, 76); grid.RowTemplate.Height = 36;
         foreach (var button in new[] { search, refresh, choose, open, revisions, export, selectAll, unselectAll, syncDirectory, windowInfo, saveBen, saveMatches })
         {
             button.FlatStyle = FlatStyle.Flat; button.FlatAppearance.BorderColor = Color.FromArgb(167, 198, 184); button.BackColor = Color.FromArgb(245, 252, 248); button.ForeColor = Color.FromArgb(24, 70, 55); button.Font = new Font("Segoe UI", 10, FontStyle.Bold); button.Padding = new Padding(8, 3, 8, 3);
         }
-        search.BackColor = Color.FromArgb(30, 104, 82); search.ForeColor = Color.White;
+        search.BackColor = Color.FromArgb(57, 217, 234); search.ForeColor = Color.FromArgb(11, 18, 32);
+        saveBen.BackColor = Color.FromArgb(199, 243, 106); saveBen.ForeColor = Color.FromArgb(11, 18, 32);
+        open.BackColor = Color.FromArgb(199, 243, 106); open.ForeColor = Color.FromArgb(11, 18, 32);
         status.Text = "Enter a BEN or customer name. Funding year defaults to 2027.";
         search.Click += async (_, _) => await SearchAsync(false); refresh.Click += async (_, _) => await SearchAsync(true); choose.Click += async (_, _) => await ChooseAsync(); matches.DoubleClick += async (_, _) => await ChooseAsync();
         matches.SelectedIndexChanged += (_, _) => UpdateMatchSelection(); saveMatches.Click += (_, _) => AddMatchesToWatchlist();
@@ -116,11 +139,20 @@ public sealed class MainForm : Form
         };
         syncDirectory.Click += async (_, _) => await SyncDirectoryAsync(true);
         layout.Controls.Add(windowBanner, 0, 9); windowInfo.Click += async (_, _) => await ShowWindowNoticeAsync(true);
-        Shown += async (_, _) => { budget.Text = "California directory / C2 data snapshot: " + directory.LastUpdated; if (directory.NeedsRefresh) await SyncDirectoryAsync(false); };
+        Shown += async (_, _) => { FitToWorkingArea(); budget.Text = "California directory / C2 data snapshot: " + directory.LastUpdated; if (directory.NeedsRefresh) await SyncDirectoryAsync(false); };
         themePicker.SelectedIndexChanged += (_, _) => ApplyTheme(themePicker.SelectedItem as string ?? "Mint Glass", true);
-        var saved = "Mint Glass"; try { if (File.Exists(settingsPath)) saved = File.ReadAllText(settingsPath).Trim(); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-        themePicker.SelectedItem = themePicker.Items.Contains(saved) ? saved : "Mint Glass";
+        var saved = "Midnight"; try { if (File.Exists(settingsPath)) saved = File.ReadAllText(settingsPath).Trim(); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        themePicker.SelectedItem = themePicker.Items.Contains(saved) ? saved : "Midnight";
         FormClosing += (_, _) => { typingTimer.Stop(); lifetime.Cancel(); }; FormClosed += (_, _) => ReleaseRuntime(); UpdateSelection();
+    }
+    private void FitToWorkingArea()
+    {
+        var area = Screen.FromControl(this).WorkingArea;
+        var scale = DeviceDpi / 96d;
+        var maxWidth = Math.Max(1, (int)(area.Width / scale) - 24);
+        var maxHeight = Math.Max(1, (int)(area.Height / scale) - 48);
+        MinimumSize = new Size(Math.Min(1040, maxWidth), Math.Min(700, maxHeight));
+        Size = new Size(Math.Min(Width, maxWidth), Math.Min(Height, maxHeight));
     }
     int runtimeReleased;
     void ReleaseRuntime()
@@ -143,33 +175,43 @@ public sealed class MainForm : Form
     {
         if (activeTheme == "Mint Glass" && backgroundAsset is not null) { e.Graphics.DrawImage(backgroundAsset, ClientRectangle); return; }
         if (activeTheme == "Classic") { e.Graphics.Clear(Color.FromArgb(245, 246, 247)); return; }
-        using var gradient = new System.Drawing.Drawing2D.LinearGradientBrush(ClientRectangle, Color.FromArgb(26, 42, 54), Color.FromArgb(13, 23, 33), System.Drawing.Drawing2D.LinearGradientMode.ForwardDiagonal);
+        using var gradient = new System.Drawing.Drawing2D.LinearGradientBrush(ClientRectangle, Color.FromArgb(17, 29, 47), Color.FromArgb(8, 14, 26), System.Drawing.Drawing2D.LinearGradientMode.ForwardDiagonal);
         e.Graphics.FillRectangle(gradient, ClientRectangle);
     }
     private void ApplyTheme(string name, bool save)
     {
         activeTheme = name; var dark = name == "Midnight"; var classic = name == "Classic";
-        var fg = dark ? Color.FromArgb(232, 242, 248) : Color.FromArgb(22, 60, 50); var bg = dark ? Color.FromArgb(26, 42, 54) : Color.FromArgb(245, 249, 247);
+        var fg = dark ? Color.FromArgb(237, 245, 250) : Color.FromArgb(22, 60, 50);
+        var muted = dark ? Color.FromArgb(164, 183, 202) : Color.FromArgb(91, 112, 105);
+        var accent = dark ? Color.FromArgb(57, 217, 234) : Color.FromArgb(30, 104, 82);
+        var bg = dark ? Color.FromArgb(17, 28, 44) : Color.FromArgb(245, 249, 247);
         void Style(Control parent)
         {
             foreach (Control c in parent.Controls)
             {
-                if (c is Label l) { l.ForeColor = fg; l.BackColor = Color.Transparent; }
+                if (c is Label l) { l.ForeColor = l.Tag as string == "accent" ? accent : l.Tag as string == "muted" ? muted : fg; l.BackColor = Color.Transparent; }
                 if (c is GlassLabel card) { card.Dark = dark; card.Classic = classic; card.ForeColor = fg; card.Invalidate(); }
-                if (c is TextBox or ComboBox or ListBox) { c.BackColor = dark ? Color.FromArgb(36, 53, 65) : Color.White; c.ForeColor = fg; }
-                if (c is Button btn) { btn.BackColor = dark ? Color.FromArgb(47, 67, 78) : Color.FromArgb(245, 252, 248); btn.ForeColor = fg; btn.FlatAppearance.BorderColor = dark ? Color.FromArgb(82, 110, 124) : Color.FromArgb(167, 198, 184); }
+                if (c is TextBox or ComboBox or ListBox) { c.BackColor = dark ? Color.FromArgb(24, 39, 59) : Color.White; c.ForeColor = fg; }
+                if (c is Button btn) { btn.BackColor = dark ? Color.FromArgb(26, 42, 63) : Color.FromArgb(245, 252, 248); btn.ForeColor = fg; btn.FlatAppearance.BorderColor = dark ? Color.FromArgb(57, 82, 108) : Color.FromArgb(167, 198, 184); }
                 if (c is GroupBox) { c.ForeColor = fg; c.BackColor = bg; }
                 if (c is FlowLayoutPanel or TableLayoutPanel) c.BackColor = Color.Transparent;
+                else if (c is Panel) c.BackColor = dark ? Color.FromArgb(19, 32, 50) : Color.White;
                 Style(c);
             }
         }
-        Style(this); search.BackColor = dark ? Color.FromArgb(39, 120, 111) : Color.FromArgb(30, 104, 82); search.ForeColor = Color.White;
-        grid.BackgroundColor = dark ? Color.FromArgb(21, 34, 43) : Color.White;
-        grid.DefaultCellStyle.BackColor = dark ? Color.FromArgb(27, 42, 53) : Color.White; grid.DefaultCellStyle.ForeColor = fg;
-        grid.AlternatingRowsDefaultCellStyle.BackColor = dark ? Color.FromArgb(32, 48, 59) : Color.FromArgb(245, 250, 247);
-        grid.ColumnHeadersDefaultCellStyle.BackColor = dark ? Color.FromArgb(42, 62, 73) : Color.FromArgb(222, 239, 234); grid.ColumnHeadersDefaultCellStyle.ForeColor = fg;
-        grid.DefaultCellStyle.SelectionBackColor = dark ? Color.FromArgb(48, 95, 100) : Color.FromArgb(208, 232, 223); grid.DefaultCellStyle.SelectionForeColor = fg;
-        grid.GridColor = dark ? Color.FromArgb(47, 65, 76) : Color.FromArgb(225, 234, 229);
+        Style(this);
+        headerSurface.BackColor = searchSurface.BackColor = dark ? Color.FromArgb(19, 32, 50) : Color.White;
+        heroGraphic.ForeColor = fg;
+        search.BackColor = accent; search.ForeColor = dark ? Color.FromArgb(11, 18, 32) : Color.White;
+        saveBen.BackColor = open.BackColor = dark ? Color.FromArgb(199, 243, 106) : Color.FromArgb(245, 252, 248);
+        saveBen.ForeColor = open.ForeColor = dark ? Color.FromArgb(11, 18, 32) : fg;
+        status.ForeColor = dark ? accent : Color.FromArgb(33, 76, 66);
+        grid.BackgroundColor = dark ? Color.FromArgb(14, 23, 37) : Color.White;
+        grid.DefaultCellStyle.BackColor = dark ? Color.FromArgb(17, 28, 44) : Color.White; grid.DefaultCellStyle.ForeColor = fg;
+        grid.AlternatingRowsDefaultCellStyle.BackColor = dark ? Color.FromArgb(21, 34, 52) : Color.FromArgb(245, 250, 247);
+        grid.ColumnHeadersDefaultCellStyle.BackColor = dark ? Color.FromArgb(29, 48, 70) : Color.FromArgb(222, 239, 234); grid.ColumnHeadersDefaultCellStyle.ForeColor = fg;
+        grid.DefaultCellStyle.SelectionBackColor = dark ? Color.FromArgb(42, 94, 108) : Color.FromArgb(208, 232, 223); grid.DefaultCellStyle.SelectionForeColor = fg;
+        grid.GridColor = dark ? Color.FromArgb(37, 54, 76) : Color.FromArgb(225, 234, 229);
         Invalidate(true);
         if (save) { try { File.WriteAllText(settingsPath, name); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
     }

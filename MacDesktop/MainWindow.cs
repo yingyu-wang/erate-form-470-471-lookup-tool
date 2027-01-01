@@ -11,6 +11,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using ERateLookup.Core;
+using Ellipse = Avalonia.Controls.Shapes.Ellipse;
 namespace ERateLookup.MacDesktop;
 
 public sealed class MainWindow : Window
@@ -27,12 +28,21 @@ public sealed class MainWindow : Window
     private readonly Button all = Button("Select all"), none = Button("Unselect all"), sync = Button("Refresh CA directory / budgets"), windowInfo = Button("Form 471 window info");
     private readonly TextBlock status = Text("Enter a BEN or customer name. Funding year defaults to 2027.");
     private readonly TextBlock budget = Text("Loading California data…"), windowNotice = Text(""), selection = Text("0 selected"), detail = Text("");
+    private readonly TextBlock eyebrow = Text("ERATE WORKSPACE  ·  PUBLIC USAC DATA");
+    private readonly TextBlock heading = Text("E-rate filing lookup");
+    private readonly TextBlock subtitle = Text("Find published Form 470 and Form 471 applications by BEN or California district.");
+    private readonly TextBlock customerLabel = Text("BEN or customer name"), resultLabel = Text("MATCHING FILINGS"), themeLabel = Text("Theme");
     private readonly ListBox matches = new() { Height = 120, SelectionMode = SelectionMode.Multiple };
     private readonly StackPanel matchPanel = new() { Spacing = 8, IsVisible = false };
     private readonly DataGrid grid = new() { AutoGenerateColumns = false, IsReadOnly = true, SelectionMode = DataGridSelectionMode.Extended, GridLinesVisibility = DataGridGridLinesVisibility.Horizontal, MinHeight = 180 };
-    private readonly Border budgetCard = new() { CornerRadius = new CornerRadius(14), Padding = new Thickness(16) };
-    private readonly Grid root = new() { RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto"), Margin = new Thickness(24) };
+    private readonly Border headerCard = new() { CornerRadius = new CornerRadius(18), Padding = new Thickness(22), Margin = new Thickness(0, 0, 0, 14) };
+    private readonly Border searchCard = new() { CornerRadius = new CornerRadius(16), Padding = new Thickness(14), Margin = new Thickness(0, 0, 0, 8) };
+    private readonly Border budgetCard = new() { CornerRadius = new CornerRadius(16), Padding = new Thickness(16), Margin = new Thickness(0, 0, 0, 10) };
+    private readonly Border resultsCard = new() { CornerRadius = new CornerRadius(16), Padding = new Thickness(12) };
+    private readonly Grid root = new() { RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto"), Margin = new Thickness(28) };
     private readonly List<Button> buttons = [];
+    private readonly Button portfolio = Button("Saved BENs / Watchlists");
+    private readonly List<TextBlock> themeLabels = [];
     private readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(30) };
     private readonly CancellationTokenSource lifetime = new();
     private readonly DispatcherTimer typing = new() { Interval = TimeSpan.FromMilliseconds(250) };
@@ -57,7 +67,7 @@ public sealed class MainWindow : Window
 
     public MainWindow(bool refreshOnOpen = true)
     {
-        Title = "E-rate · Form 470 / 471 Lookup"; Width = 1200; Height = 850; MinWidth = 900; MinHeight = 650;
+        Title = "E-rate · Form 470 / 471 Lookup"; Width = 1320; Height = 900; MinWidth = 480; MinHeight = 360;
         FontFamily = new FontFamily(OperatingSystem.IsLinux() ? "DejaVu Sans" : "Arial"); FontSize = 14;
         var cache = OperatingSystem.IsMacOS() ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "ERateLookup", "cache") : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ERateLookup", "cache");
         portfolioDirectory = Path.GetDirectoryName(cache)!;
@@ -67,32 +77,50 @@ public sealed class MainWindow : Window
         year.ItemsSource = Enumerable.Range(2016, 12).Reverse().ToList(); year.SelectedItem = 2027;
         form.ItemsSource = new[] { "Form 470", "Form 471" }; form.SelectedIndex = 0;
         theme.ItemsSource = new[] { "Mint Glass", "Midnight", "Classic" };
-        var saved = "Mint Glass"; try { if (File.Exists(themePath)) saved = File.ReadAllText(themePath).Trim(); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-        theme.SelectedItem = new[] { "Mint Glass", "Midnight", "Classic" }.Contains(saved) ? saved : "Mint Glass";
-        Add(new TextBlock { Text = "Has your customer filed?", FontSize = 32, FontWeight = FontWeight.Bold, Margin = new Thickness(0, 0, 0, 18) }, 0);
-        var input = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto,Auto"), Margin = new Thickness(0, 0, 0, 10) };
-        var field = new StackPanel { Spacing = 5 }; field.Children.Add(Text("BEN or customer name · California")); field.Children.Add(customer); input.Children.Add(field);
+        eyebrow.FontSize = 11; eyebrow.FontWeight = FontWeight.Bold; eyebrow.Tag = "accent";
+        heading.FontSize = 30; heading.FontWeight = FontWeight.Bold;
+        subtitle.Tag = customerLabel.Tag = resultLabel.Tag = themeLabel.Tag = "muted";
+        resultLabel.FontSize = 11; resultLabel.FontWeight = FontWeight.Bold;
+        themeLabels.AddRange([eyebrow, heading, subtitle, customerLabel, resultLabel, themeLabel]);
+        var saved = "Midnight"; try { if (File.Exists(themePath)) saved = File.ReadAllText(themePath).Trim(); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        theme.SelectedItem = new[] { "Mint Glass", "Midnight", "Classic" }.Contains(saved) ? saved : "Midnight";
+        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 24 };
+        var intro = new StackPanel { Spacing = 5, VerticalAlignment = VerticalAlignment.Center };
+        intro.Children.Add(eyebrow); intro.Children.Add(heading); intro.Children.Add(subtitle);
+        header.Children.Add(intro);
+        var orbit = OrbitGraphic(); Grid.SetColumn(orbit, 1); header.Children.Add(orbit);
+        headerCard.Child = header; Add(headerCard, 0);
+        var input = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto,Auto"), ColumnSpacing = 12 };
+        var field = new StackPanel { Spacing = 5 }; field.Children.Add(customerLabel); field.Children.Add(customer); input.Children.Add(field);
         AddInput(input, year, "Funding year", 1); AddInput(input, form, "Form", 2);
         Grid.SetColumn(search, 3); search.VerticalAlignment = VerticalAlignment.Bottom; input.Children.Add(search);
-        Grid.SetColumn(refresh, 4); refresh.VerticalAlignment = VerticalAlignment.Bottom; input.Children.Add(refresh); Add(input, 1);
-        status.FontWeight = FontWeight.Bold; status.Margin = new Thickness(0, 0, 0, 10); Add(status, 2);
-        budgetCard.Child = budget; budgetCard.Margin = new Thickness(0, 0, 0, 10); Add(budgetCard, 3);
+        Grid.SetColumn(refresh, 4); refresh.VerticalAlignment = VerticalAlignment.Bottom; input.Children.Add(refresh);
+        searchCard.Child = input; Add(searchCard, 1);
+        status.FontWeight = FontWeight.Bold; status.Margin = new Thickness(0, 0, 0, 10); status.Tag = "accent"; themeLabels.Add(status); Add(status, 2);
+        budgetCard.Child = budget; Add(budgetCard, 3);
         matchPanel.Children.Add(Text($"Select districts to save · {(OperatingSystem.IsMacOS() ? "Command (⌘)" : "Ctrl")}/Shift for multiple")); matchPanel.Children.Add(matches);
         var matchActions = new WrapPanel(); matchActions.Children.Add(choose); matchActions.Children.Add(saveMatches); matchActions.Children.Add(matchSelection); matchPanel.Children.Add(matchActions); Add(matchPanel, 4);
         grid.Columns.Add(numberColumn);
         grid.Columns.Add(new DataGridTextColumn { Header = "Certified date", Binding = new Binding("Certified"), Width = new DataGridLength(125) });
         grid.Columns.Add(new DataGridTextColumn { Header = "Status", Binding = new Binding("Status"), Width = new DataGridLength(145) });
         grid.Columns.Add(new DataGridTextColumn { Header = "Customer", Binding = new Binding("Name"), Width = new DataGridLength(270) });
-        grid.Columns.Add(servicesColumn); Add(grid, 5); Add(detail, 6);
+        grid.Columns.Add(servicesColumn);
+        var resultContent = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 8 };
+        var resultHeading = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(4, 0, 4, 2) };
+        Grid.SetColumn(selection, 1); selection.Margin = new Thickness(8, 0); resultHeading.Children.Add(resultLabel); resultHeading.Children.Add(selection);
+        Grid.SetRow(resultHeading, 0); resultContent.Children.Add(resultHeading);
+        Grid.SetRow(grid, 1); resultContent.Children.Add(grid); resultsCard.Child = resultContent; Add(resultsCard, 5);
+        Add(detail, 6);
         var actions = new WrapPanel { Margin = new Thickness(0, 10, 0, 8) };
-        var portfolio = Button("Saved BENs / Watchlists"); actions.Children.Add(portfolio);
+        actions.Children.Add(portfolio);
         portfolio.Click += async (_, _) => { try { await new PortfolioWindow(client, Path.GetDirectoryName(cache)!, directory, windows).ShowDialog(this); } catch (Exception ex) when (AppExceptions.IsOperational(ex)) { AppLog.Error(ex, "Portfolio"); await MessageAsync(ex.Message); } };
         actions.Children.Add(saveBen);
         saveBen.Click += async (_, _) => await AddBenToWatchlistAsync();
         foreach (var b in new[] { open, revisions, all, none, export, sync, windowInfo }) { buttons.Add(b); actions.Children.Add(b); }
-        selection.Margin = new Thickness(8, 12, 8, 0); actions.Children.Add(selection); actions.Children.Add(Text("Theme")); actions.Children.Add(theme); Add(actions, 7);
+        actions.Children.Add(themeLabel); actions.Children.Add(theme); Add(actions, 7);
         Add(Text($"Filing cache: 2 hours. Refresh live bypasses it. Names search the local California directory.\nHold {(OperatingSystem.IsMacOS() ? "Command (⌘)" : "Ctrl")} to select individual rows; Shift selects a range. USAC data may lag EPC submissions."), 8); Add(windowNotice, 9);
-        Content = root; buttons.AddRange(new[] { search, refresh, choose }); ApplyTheme(); ready = true;
+        Content = new ScrollViewer { Content = root, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        buttons.AddRange(new[] { search, refresh, choose }); ApplyTheme(); ready = true;
         search.Click += async (_, _) => await SearchAsync(false); refresh.Click += async (_, _) => await SearchAsync(true); choose.Click += async (_, _) => await ChooseAsync();
         matches.DoubleTapped += async (_, _) => await ChooseAsync();
         matches.SelectionChanged += (_, _) => UpdateMatchSelection(); saveMatches.Click += async (_, _) => await AddMatchesToWatchlistAsync();
@@ -103,22 +131,75 @@ public sealed class MainWindow : Window
         grid.SelectionChanged += (_, _) => UpdateSelection(); all.Click += (_, _) => { grid.SelectedItems.Clear(); foreach (var row in results) grid.SelectedItems.Add(row); }; none.Click += (_, _) => grid.SelectedItems.Clear();
         open.Click += async (_, _) => await OpenAsync(); revisions.Click += async (_, _) => await ShowRevisionsAsync(); grid.DoubleTapped += async (_, _) => await OpenAsync(); export.Click += async (_, _) => await ExportAsync(); sync.Click += async (_, _) => await SyncAsync(true); windowInfo.Click += async (_, _) => await WindowNoticeAsync(true);
         theme.SelectionChanged += (_, _) => { if (!ready) return; ApplyTheme(); try { File.WriteAllText(themePath, theme.SelectedItem as string ?? "Mint Glass"); } catch (IOException) { } catch (UnauthorizedAccessException) { } };
-        Opened += async (_, _) => { budget.Text = "California directory / C2 snapshot: " + directory.LastUpdated; if (refreshOnOpen && directory.NeedsRefresh) await SyncAsync(false); };
+        Opened += async (_, _) => { FitToWorkingArea(); budget.Text = "California directory / C2 snapshot: " + directory.LastUpdated; if (refreshOnOpen && directory.NeedsRefresh) await SyncAsync(false); };
         Closed += (_, _) => { typing.Stop(); lifetime.Cancel(); client.Dispose(); http.Dispose(); backdrop?.Dispose(); }; UpdateSelection();
     }
     private static Button Button(string text) => new() { Content = text, Padding = new Thickness(12, 8), Margin = new Thickness(0, 0, 8, 6) };
     private static TextBlock Text(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap };
     private void Add(Control control, int row) { Grid.SetRow(control, row); root.Children.Add(control); }
-    private static void AddInput(Grid grid, Control control, string label, int column)
-    { var p = new StackPanel { Spacing = 5, Margin = new Thickness(10, 0, 0, 0) }; p.Children.Add(Text(label)); p.Children.Add(control); Grid.SetColumn(p, column); grid.Children.Add(p); }
+    private void FitToWorkingArea()
+    {
+        var screen = Screens.ScreenFromVisual(this) ?? Screens.Primary;
+        if (screen is null)
+            return;
+        var maxWidth = Math.Max(1, screen.WorkingArea.Width / RenderScaling - 24);
+        var maxHeight = Math.Max(1, screen.WorkingArea.Height / RenderScaling - 48);
+        MinWidth = Math.Min(1024, maxWidth);
+        MinHeight = Math.Min(700, maxHeight);
+        Width = Math.Min(Width, maxWidth);
+        Height = Math.Min(Height, maxHeight);
+    }
+    private void AddInput(Grid grid, Control control, string label, int column)
+    { var p = new StackPanel { Spacing = 5, Margin = new Thickness(10, 0, 0, 0) }; var caption = Text(label); caption.Tag = "muted"; caption.FontSize = 11; caption.FontWeight = FontWeight.Bold; themeLabels.Add(caption); p.Children.Add(caption); p.Children.Add(control); Grid.SetColumn(p, column); grid.Children.Add(p); }
+    private static Grid OrbitGraphic()
+    {
+        var graphic = new Grid { Width = 148, Height = 112, IsHitTestVisible = false };
+        graphic.Children.Add(new Ellipse { Width = 106, Height = 106, Stroke = Brush.Parse("#3AD9EA"), StrokeThickness = 1.2, Opacity = 0.24, Fill = Brushes.Transparent, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+        graphic.Children.Add(new Ellipse { Width = 82, Height = 82, Stroke = Brush.Parse("#3AD9EA"), StrokeThickness = 1.4, Opacity = 0.42, Fill = Brushes.Transparent, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+        graphic.Children.Add(new Ellipse { Width = 7, Height = 7, Fill = Brush.Parse("#C7F36A"), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(18, 19, 0, 0) });
+        var mark = new StackPanel { Spacing = 0, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        mark.Children.Add(new TextBlock { Text = "E-rate", FontSize = 17, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center });
+        mark.Children.Add(new TextBlock { Text = "FORM 470  ·  471", FontSize = 7, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center });
+        graphic.Children.Add(mark);
+        return graphic;
+    }
     private void ApplyTheme()
     {
-        var name = theme.SelectedItem as string ?? "Mint Glass"; var dark = name == "Midnight";
+        var name = theme.SelectedItem as string ?? "Midnight"; var dark = name == "Midnight";
+        var foreground = Brush.Parse(dark ? "#EDF5FA" : "#173E35");
+        var muted = Brush.Parse(dark ? "#A4B7CA" : "#5B7069");
+        var accent = Brush.Parse(dark ? "#3AD9EA" : "#1E6852");
+        var surface = Brush.Parse(dark ? "#13233A" : "#FFFFFF");
+        var fieldSurface = Brush.Parse(dark ? "#18273B" : "#FFFFFF");
+        var border = Brush.Parse(dark ? "#2A3F5E" : "#C0DCD0");
         RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
-        Foreground = Brush.Parse(dark ? "#EDF5FA" : "#173E35");
-        Background = name == "Mint Glass" && backdrop is not null ? new ImageBrush(backdrop) { Stretch = Stretch.UniformToFill } : Brush.Parse(dark ? "#172630" : "#F5F6F7");
-        budgetCard.Background = Brush.Parse(dark ? "#DC253C48" : name == "Classic" ? "#FFFFFF" : "#DDF4FCF8");
-        budgetCard.BorderBrush = Brush.Parse(dark ? "#587482" : "#C0DCD0"); budgetCard.BorderThickness = new Thickness(1);
+        Foreground = foreground;
+        Background = name == "Mint Glass" && backdrop is not null ? new ImageBrush(backdrop) { Stretch = Stretch.UniformToFill } : Brush.Parse(dark ? "#0B1220" : "#F5F6F7");
+        headerCard.Background = searchCard.Background = resultsCard.Background = surface;
+        budgetCard.Background = Brush.Parse(dark ? "#10243B" : name == "Classic" ? "#FFFFFF" : "#DDF4FCF8");
+        foreach (var card in new[] { headerCard, searchCard, budgetCard, resultsCard })
+        {
+            card.BorderBrush = border;
+            card.BorderThickness = new Thickness(1);
+        }
+        foreach (var label in themeLabels)
+            label.Foreground = label.Tag as string == "accent" ? accent : label.Tag as string == "muted" ? muted : foreground;
+        budget.Foreground = foreground; selection.Foreground = muted; detail.Foreground = muted; matchSelection.Foreground = muted;
+        windowNotice.Foreground = accent;
+        customer.Background = fieldSurface; customer.Foreground = foreground; customer.BorderBrush = border;
+        year.Background = form.Background = theme.Background = matches.Background = fieldSurface;
+        year.Foreground = form.Foreground = theme.Foreground = matches.Foreground = foreground;
+        var buttons = new[] { portfolio, search, refresh, choose, saveBen, saveMatches, open, revisions, all, none, export, sync, windowInfo };
+        foreach (var button in buttons)
+        {
+            button.Background = fieldSurface;
+            button.Foreground = foreground;
+            button.BorderBrush = border;
+        }
+        search.Background = accent; search.Foreground = Brush.Parse(dark ? "#0B1220" : "#FFFFFF");
+        saveBen.Background = open.Background = Brush.Parse(dark ? "#C7F36A" : "#E7F5D0");
+        saveBen.Foreground = open.Foreground = Brush.Parse(dark ? "#0B1220" : "#173E35");
+        grid.Background = fieldSurface; grid.Foreground = foreground; grid.BorderBrush = border;
         budget.FontWeight = FontWeight.Bold; budget.FontSize = 15;
     }
     private void Reset(string message)
