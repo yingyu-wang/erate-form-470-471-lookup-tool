@@ -101,14 +101,28 @@ public sealed class MainForm : Form
         status.Font = new Font("Segoe UI", 10, FontStyle.Bold);
         layout.Controls.Add(status, 0, 2);
         var matchActions = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true }; matchActions.Controls.Add(choose); matchActions.Controls.Add(saveMatches); matchActions.Controls.Add(matchSelection);
-        matchGroup.Controls.Add(matches); matchGroup.Controls.Add(matchActions); layout.Controls.Add(budget, 0, 3); layout.Controls.Add(matchGroup, 0, 4); layout.Controls.Add(grid, 0, 5); layout.Controls.Add(details, 0, 6);
+        matchGroup.Controls.Add(matches); matchGroup.Controls.Add(matchActions); var workspace = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
+workspace.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58)); workspace.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42));
+workspace.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+var resultsPanel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Margin = new Padding(0, 0, 12, 0) };
+resultsPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize)); resultsPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+resultsPanel.Controls.Add(new Label { Text = "Applications", AutoSize = true, Font = new Font("Segoe UI", 14, FontStyle.Bold), Margin = new Padding(0, 0, 0, 8) }, 0, 0);
+resultsPanel.Controls.Add(grid, 0, 1);
+var summaryPanel = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoScroll = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(16) };
+summaryPanel.Controls.Add(new Label { Text = "Selcted application", AutoSize = true, Font = new Font("Segoe UI", 14, FontStyle.Bold) });
+summaryPanel.Controls.Add(details);
+summaryPanel.Controls.Add(new Label { Text = "Category 2 budget", AutoSize = true, Font = new Font("Segoe UI", 14, FontStyle.Bold), Margin = new Padding(0, 16, 0, 8) });
+summaryPanel.Controls.Add(budget);
+summaryPanel.SizeChanged += (_, _) => { var width = Math.Max(100, summaryPanel.ClientSize.Width - summaryPanel.Padding.Horizontal - SystemInformation.VerticalScrollBarWidth - 12); details.MaximumSize = budget.MaximumSize = new Size(width, 0); };
+workspace.Controls.Add(resultsPanel, 0, 0); workspace.Controls.Add(summaryPanel, 1, 0); layout.Controls.Add(workspace, 0, 5);
+ layout.Controls.Add(matchGroup, 0, 4); 
         foreach (var c in new[] { ("Number", "Form 470", 120), ("Certified", "Certified date", 115), ("Status", "Status", 145), ("Name", "Customer", 230), ("Services", "Requested services", 400) }) grid.Columns.Add(new DataGridViewTextBoxColumn() { Name = c.Item1, DataPropertyName = c.Item1, HeaderText = c.Item2, Width = c.Item3, AutoSizeMode = c.Item1 == "Services" ? DataGridViewAutoSizeColumnMode.Fill : DataGridViewAutoSizeColumnMode.None });
         var actions = new FlowLayoutPanel() { AutoSize = true, Dock = DockStyle.Fill };
         var portfolio = new Button { Text = "Saved BENs / Watchlists", AutoSize = true }; actions.Controls.Add(portfolio);
         portfolio.Click += (_, _) => { try { using var dialog = new PortfolioForm(client, Path.GetDirectoryName(cache)!, directory, filingWindow); dialog.ShowDialog(this); } catch (Exception ex) when (AppExceptions.IsOperational(ex)) { AppLog.Error(ex, "Portfolio"); MessageBox.Show(this, ex.Message, "Portfolio"); } };
         actions.Controls.Add(saveBen);
         saveBen.Click += (_, _) => AddBenToWatchlist(); actions.Controls.Add(open); actions.Controls.Add(revisions); actions.Controls.Add(selectAll); actions.Controls.Add(unselectAll); actions.Controls.Add(selectionCount); actions.Controls.Add(export); actions.Controls.Add(syncDirectory); actions.Controls.Add(windowInfo);
-        actions.Controls.Add(new Label() { Text = "Theme", AutoSize = true, Margin = new Padding(15, 10, 5, 0) }); themePicker.Items.AddRange(new object[] { "Mint Glass", "Midnight", "Classic" }); actions.Controls.Add(themePicker); layout.Controls.Add(actions, 0, 7);
+        actions.Controls.Add(new Label() { Text = "Theme", AutoSize = true, Margin = new Padding(15, 10, 5, 0) }); themePicker.Items.AddRange(new object[] { "Mint Glass", "Midnight", "Classic", "System" }); actions.Controls.Add(themePicker); layout.Controls.Add(actions, 0, 7);
         layout.Controls.Add(new Label() { Text = "SQLite cache lasts 2 hours. Refresh live bypasses it. USAC publication may lag EPC submissions.\nNames search the local California entity directory as you type. Budget amounts are pre-discount; committed is not disbursed.", AutoSize = true, ForeColor = Color.FromArgb(145, 164, 183), Margin = new Padding(0, 12, 0, 0) }, 0, 8);
         status.BackColor = Color.Transparent;
         grid.EnableHeadersVisualStyles = false; grid.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(29, 48, 70); grid.ColumnHeadersDefaultCellStyle.ForeColor = Color.FromArgb(237, 245, 250); grid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 10, FontStyle.Bold); grid.ColumnHeadersHeight = 40;
@@ -142,7 +156,7 @@ public sealed class MainForm : Form
         Shown += async (_, _) => { FitToWorkingArea(); budget.Text = "California directory / C2 data snapshot: " + directory.LastUpdated; if (directory.NeedsRefresh) await SyncDirectoryAsync(false); };
         themePicker.SelectedIndexChanged += (_, _) => ApplyTheme(themePicker.SelectedItem as string ?? "Mint Glass", true);
         var saved = "Midnight"; try { if (File.Exists(settingsPath)) saved = File.ReadAllText(settingsPath).Trim(); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-        themePicker.SelectedItem = themePicker.Items.Contains(saved) ? saved : "Midnight";
+        themePicker.SelectedItem = themePicker.Items.Contains(saved) ? saved : "Midnight"; Microsoft.Win32.SystemEvents.UserPreferenceChanged += SystemThemeChanged; ApplyTheme(themePicker.SelectedItem as string ?? "Mint Glass", false);
         FormClosing += (_, _) => { typingTimer.Stop(); lifetime.Cancel(); }; FormClosed += (_, _) => ReleaseRuntime(); UpdateSelection();
     }
     private void FitToWorkingArea()
@@ -154,10 +168,10 @@ public sealed class MainForm : Form
         MinimumSize = new Size(Math.Min(1040, maxWidth), Math.Min(700, maxHeight));
         Size = new Size(Math.Min(Width, maxWidth), Math.Min(Height, maxHeight));
     }
-    int runtimeReleased;
+    private void SystemThemeChanged(object? sender, Microsoft.Win32.UserPreferenceChangedEventArgs e) { if (IsDisposed || !IsHandleCreated) return; try { BeginInvoke(new Action(() => { if (!IsDisposed && (themePicker.SelectedItem as string) == "System") ApplyTheme("System", false); })); } catch (InvalidOperationException) { } } int runtimeReleased;
     void ReleaseRuntime()
     {
-        if (Interlocked.Exchange(ref runtimeReleased, 1) != 0) return;
+        if (Interlocked.Exchange(ref runtimeReleased, 1) != 0) return; Microsoft.Win32.SystemEvents.UserPreferenceChanged -= SystemThemeChanged;
         typingTimer.Stop();
         backgroundAsset?.Dispose();
         typingTimer.Dispose();
@@ -180,7 +194,7 @@ public sealed class MainForm : Form
     }
     private void ApplyTheme(string name, bool save)
     {
-        activeTheme = name; var dark = name == "Midnight"; var classic = name == "Classic";
+        var effective = name; if (name == "System") { try { var v = Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1); effective = v is int light && light == 0 ? "Midnight" : "Mint Glass"; } catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException) { effective = "Mint Glass"; } } activeTheme = effective; var dark = effective == "Midnight"; var classic = effective == "Classic";
         var fg = dark ? Color.FromArgb(237, 245, 250) : Color.FromArgb(22, 60, 50);
         var muted = dark ? Color.FromArgb(164, 183, 202) : Color.FromArgb(91, 112, 105);
         var accent = dark ? Color.FromArgb(57, 217, 234) : Color.FromArgb(30, 104, 82);
