@@ -37,19 +37,19 @@ Look for **Microsoft.WindowsDesktop.App 10.0.x** for the architecture of your do
 
 The **SDK** is required to build or use the source launcher. A framework-dependent binary instead needs the **.NET 10 Desktop Runtime**. The older **.NET Framework 4.x** is not used.
 
-## Rebuild the self-contained Windows x64 EXE
+## Rebuild the smaller portable Windows EXE
 
 On Windows x64 with the .NET 10 SDK installed, double-click **Publish-Windows.bat**. It creates:
 
-`publish\win-x64-self-contained\ERateLookup.exe`
+`publish\win-x64-framework\ERateLookup.exe`
 
-This local build **bundles the .NET runtime** alongside the app, SQLite native library and seed data in a single executable. A separately installed Desktop Runtime is not required for this x64 EXE. Existing GitHub release packages and Windows ARM64 are framework-dependent. SQLite's native component may extract to the user's temporary directory at launch. Do not enable trimming for WinForms.
+This build **does not bundle the .NET runtime**. It retains the app, SQLite native library and seed data in the single-file publish. The separately installed Desktop Runtime is required to run it. SQLite's native component may extract to the user's temporary directory at launch. Do not enable trimming for WinForms.
 
 Command equivalents:
 
 ```powershell
 dotnet run --project Desktop/ERateLookup.csproj
-dotnet publish Desktop/ERateLookup.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishTrimmed=false -o publish/win-x64-self-contained
+dotnet publish Desktop/ERateLookup.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishTrimmed=false -o publish/win-x64-framework
 ```
 
 To build for Windows ARM64, run `Publish-Windows-ARM64.bat` and use the ARM64 Desktop Runtime.
@@ -78,7 +78,7 @@ To build for Windows ARM64, run `Publish-Windows-ARM64.bat` and use the ARM64 De
 | `Desktop/ERateLookup.csproj` | .NET 10 Windows desktop project |
 | `tests/ERateLookup.Tests/` | Shared xUnit suite, including the nightly live USAC checks |
 | `Run-Windows.bat` | Build/run source on Windows |
-| `Publish-Windows.bat` | Publish a self-contained Windows x64 EXE |
+| `Publish-Windows.bat` | Publish a runtime-dependent portable EXE |
 | `VALIDATION.md` | Actual checks and known limits |
 
 ## API

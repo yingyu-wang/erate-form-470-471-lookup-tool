@@ -187,7 +187,7 @@ Install the .NET 10 SDK. Open this folder in VS Code or open `ERateLookup.sln` i
 dotnet test tests/ERateLookup.Tests/ERateLookup.Tests.csproj -c Release --filter Category!=Live
 ```
 
-On Windows, use `Run-Windows.bat` to launch from source or `Publish-Windows.bat` to create the self-contained EXE, including the .NET runtime, under `publish/win-x64-self-contained`. For Windows on ARM, use `Publish-Windows-ARM64.bat`; its native ARM64 executable is written to `publish/win-arm64-framework`. See [Windows ARM64 instructions](docs/WINDOWS_ARM64.md).
+On Windows, use `Run-Windows.bat` to launch from source or `Publish-Windows.bat` to create the framework-dependent EXE under `publish/win-x64-framework`. For Windows on ARM, use `Publish-Windows-ARM64.bat`; its native ARM64 executable is written to `publish/win-arm64-framework`. See [Windows ARM64 instructions](docs/WINDOWS_ARM64.md).
 
 On macOS, install Python 3 as well, then run:
 
