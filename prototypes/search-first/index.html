@@ -49,8 +49,8 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid 
 </head>
 <body>
 <div id="root">Loading React. This preview needs an internet connection.</div>
-<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
 <script>
 const H=React.createElement, U=React.useState;
 const C=(name,...children)=>H('div',{className:name},...children);
@@ -58,16 +58,32 @@ const line=(label,value)=>C('detail',H('span',null,label),H('strong',null,value)
 const options=items=>items.map(x=>H('option',{key:x,value:x},x));
 const field=(id,label,control)=>C(id==='q'?'wide':'',H('label',{htmlFor:id},label),control);
 const data=[{id:'A',fy:'2025',form:'471',title:'Category 1 services',status:'Funded',asked:'$240,000',committed:'$182,000'},{id:'B',fy:'2025',form:'470',title:'Internet access',status:'Posted',asked:'—',committed:'—'},{id:'C',fy:'2024',form:'471',title:'Network services',status:'Funded',asked:'$198,000',committed:'$150,000'}];
-function ThemeSwitcher(){const [mode,setMode]=U(()=>{try{const saved=localStorage.getItem('erate-theme');return ['light','dark','system'].includes(saved)?saved:'system';}catch{return 'system';}});React.useEffect(()=>{document.documentElement.dataset.theme=mode;try{localStorage.setItem('erate-theme',mode);}catch{}},[mode]);return H('label',{className:'theme-control'},H('span',null,'Theme'),H('select',{'aria-label':'Color theme',value:mode,onChange:e=>setMode(e.target.value)},H('option',{value:'system'},'Auto (system)'),H('option',{value:'light'},'Light'),H('option',{value:'dark'},'Dark')));}
+const themeKey='erate-theme';
+const normalizeTheme=mode=>['light','dark','system'].includes(mode)?mode:'system';
+function ThemeSwitcher(){
+  const [mode,setMode]=U(()=>{try{return normalizeTheme(localStorage.getItem(themeKey));}catch{return 'system';}});
+  React.useEffect(()=>{document.documentElement.dataset.theme=mode;},[mode]);
+  React.useEffect(()=>{
+    const sync=e=>{if(e.storageArea===localStorage&&(e.key===themeKey||e.key===null))setMode(normalizeTheme(e.newValue));};
+    window.addEventListener('storage',sync);
+    return ()=>window.removeEventListener('storage',sync);
+  },[]);
+  const choose=e=>{const next=e.target.value;setMode(next);try{localStorage.setItem(themeKey,next);}catch{}};
+  return H('label',{className:'theme-control'},H('span',null,'Theme'),H('select',{'aria-label':'Color theme',value:mode,onChange:choose},H('option',{value:'system'},'Auto (system)'),H('option',{value:'light'},'Light'),H('option',{value:'dark'},'Dark')));
+}
+function visibleRows(s){
+  const query=s.q.trim().toLowerCase().replace(/\s+/g,' ');
+  return 'example unified school district ben 000000'.includes(query)?data.filter(r=>(s.year==='All years'||r.fy===s.year)&&(s.form==='All forms'||r.form===s.form)):[];
+}
   function App(){
 	const [q,Q]=U('Example'), [year,Y]=U('All years'), [form,F]=U('All forms');
 	const [s,S]=U({q:'Example',year:'All years',form:'All forms'}), [pick,P]=U('A'), [follow,Follow]=U(false);
-	const rows='example unified school district 000000'.includes(s.q.trim().toLowerCase())?data.filter(r=>(s.year==='All years'||r.fy===s.year)&&(s.form==='All forms'||r.form===s.form)):[];
+	const rows=visibleRows(s);
 	const sel=rows.find(r=>r.id===pick)||rows[0];
 	const qField=field('q','Applicant name or BEN',H('input',{id:'q',value:q,onChange:e=>Q(e.target.value),placeholder:'Name or BEN'}));
 	const yField=field('year','Funding year',H('select',{id:'year',value:year,onChange:e=>Y(e.target.value)},options(['All years','2025','2024'])));
 	const fField=field('form','Form',H('select',{id:'form',value:form,onChange:e=>F(e.target.value)},options(['All forms','470','471'])));
-	const search=H('form',{className:'search-card',onSubmit:e=>{e.preventDefault();S({q,year,form});}},C('search-grid',qField,yField,fField,H('button',{type:'submit',className:'primary'},'Search')),H('p',{className:'hint'},'Try Example or BEN 000000'));
+	const search=H('form',{className:'search-card',onSubmit:e=>{e.preventDefault();const next={q,year,form};const visible=visibleRows(next);S(next);P(previous=>visible.some(r=>r.id===previous)?previous:(visible[0]?.id??null));}},C('search-grid',qField,yField,fField,H('button',{type:'submit',className:'primary'},'Search')),H('p',{className:'hint'},'Try Example or BEN 000000'));
 	const cards=rows.map(r=>H('button',{key:r.id,type:'button',className:'row'+(sel.id===r.id?' active':''),onClick:()=>P(r.id),'aria-pressed':sel.id===r.id},H('span',null,H('strong',null,'Form '+r.form+' · '+r.title),H('small',null,'FY '+r.fy+' · DEMO-'+r.id)),H('span',{className:'row-right'},H('span',{className:'badge'},r.status),H('small',null,r.form==='471'?r.committed+' committed':'Service request'))));
 	const identity=C('applicant',C('identity',C('avatar','E'),C('',H('strong',null,'Example Unified School District'),H('p',null,'BEN 000000 · Fictional applicant'))),H('button',{type:'button',className:'subtle',onClick:()=>Follow(!follow)},follow?'Following (demo)':'Follow (demo)'));
 	const left=C('panel',rows.length?H(React.Fragment,null,identity,...cards):C('empty','No example results. Try Example or 000000.'));
