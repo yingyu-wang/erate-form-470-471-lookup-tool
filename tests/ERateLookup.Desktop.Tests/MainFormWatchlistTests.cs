@@ -63,12 +63,21 @@ public class MainFormWatchlistTests
             PrepareAsync(data).GetAwaiter().GetResult();
             var store = new PortfolioStore(data); var list = store.CreateList("Test list");
             using var form = new MainForm(data);
+            var themePicker = Field<ComboBox>(form, "themePicker");
+            themePicker.SelectedItem = "System";
+            var expectedTheme = Field<string>(form, "activeTheme");
+            form.GetType().GetField("activeTheme", Private)!.SetValue(form, expectedTheme == "Midnight" ? "Mint Glass" : "Midnight");
             Exception? failure = null;
             form.Shown += async (_, _) =>
             {
                 try
                 {
                     var viewport = Field<TableLayoutPanel>(form, "layout");
+                    Check(Field<string>(form, "activeTheme") == expectedTheme, "System theme is re-read when the form is shown");
+                    Check(File.ReadAllText(Path.Combine(data, "theme.txt")) == "System", "System preference remains persisted, not resolved palette");
+                    var grid = Field<DataGridView>(form, "grid");
+                    Check(grid.Columns["Services"]!.MinimumWidth >= 180 && grid.Columns["Services"]!.Width >= 180,
+                        "Requested services retains a readable minimum column width");
                     var workArea = Screen.FromControl(form).WorkingArea;
                     var scale = form.DeviceDpi / 96d;
                     Check(viewport.AutoScroll, "Main lookup content remains scrollable at reduced window sizes");
