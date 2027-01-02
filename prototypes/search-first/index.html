@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>E-rate Lookup | Search-first prototype</title>
+<style>
+:root{font-family:"Segoe UI",Arial,sans-serif;color:#183332;background:#f3f7f5;font-synthesis:none}
+*{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button,select{cursor:pointer}
+.top{background:#163b38;color:#fff;border-bottom:1px solid #28504c}
+.top-inner{max-width:1240px;margin:auto;display:flex;align-items:center;justify-content:space-between;padding:18px 30px;gap:20px}
+.brand{display:flex;align-items:center;gap:12px;font-weight:700;letter-spacing:.02em}.logo{width:36px;height:36px;border-radius:11px;background:#b8e9d3;color:#123d34;display:grid;place-items:center;font-size:18px}
+.top small{color:#bfd4cd;font-weight:500}.demo-pill{border:1px solid #6d9388;border-radius:99px;padding:7px 12px;font-size:12px;color:#d7eee6}
+main{max-width:1240px;margin:0 auto;padding:38px 30px 64px}.eyebrow{font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:800;color:#277b63}
+h1{font-size:36px;letter-spacing:-.035em;line-height:1.1;margin:9px 0 8px;color:#163b38}h2{font-size:21px;letter-spacing:-.02em;margin:0}h3{margin:0;font-size:16px}
+p{color:#647b76;line-height:1.55;margin:0}.intro{max-width:660px}.search-card,.panel{background:white;border:1px solid #dce8e2;border-radius:16px;box-shadow:0 7px 24px rgba(22,59,56,.05)}
+.search-card{margin-top:24px;padding:22px}.search-grid{display:grid;grid-template-columns:minmax(240px,2.5fr) 1fr 1fr auto;gap:14px;align-items:end}
+label{display:block;font-weight:700;color:#38554f;font-size:13px;margin:0 0 8px}input,select{width:100%;height:46px;border:1px solid #cbdcd4;border-radius:9px;background:#fff;color:#1c3c35;padding:0 12px}
+input:focus,select:focus,button:focus-visible{outline:3px solid #a8e3ce;outline-offset:2px}.primary{background:#176c54;color:white;border:0;border-radius:9px;height:46px;padding:0 24px;font-weight:700}
+.hint{margin-top:14px;font-size:13px}.notice{margin-top:16px;padding:11px 14px;background:#edf7f1;border-radius:9px;color:#3f6b5b;font-size:13px}
+.section-head{display:flex;justify-content:space-between;align-items:end;gap:16px;margin:32px 0 15px}.section-head p{font-size:13px;margin-top:4px}
+.layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(280px,1fr);gap:18px;align-items:start}.panel{padding:20px}
+.applicant{display:flex;justify-content:space-between;align-items:center;gap:15px;border-bottom:1px solid #edf2ef;padding-bottom:17px;margin-bottom:8px}.applicant p{font-size:13px;margin-top:4px}
+.identity{display:flex;gap:12px;align-items:center}.avatar{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:#e4f4ec;color:#237b5c;font-weight:800}
+.subtle{background:#fff;border:1px solid #cbded4;color:#295b4a;border-radius:9px;padding:9px 13px;font-weight:700}
+.row{width:100%;display:flex;justify-content:space-between;gap:14px;text-align:left;background:white;border:1px solid transparent;border-bottom:1px solid #eaf0ed;border-radius:9px;padding:15px 12px;color:inherit}
+.row:hover,.row.active{background:#f1f9f5;border-color:#bde6d1}.row strong,.row small{display:block}.row small{color:#718780;margin-top:5px}.row-right{text-align:right;white-space:nowrap}
+.badge{display:inline-block;border-radius:99px;padding:5px 9px;font-size:11px;font-weight:800;background:#e7f5ed;color:#247653}.empty{padding:32px 12px;text-align:center;color:#6b817a}
+.detail{display:flex;justify-content:space-between;gap:15px;padding:10px 0;border-bottom:1px solid #edf2ef;font-size:13px}.detail span{color:#718780}.detail strong{text-align:right}
+.budget{margin-top:20px;padding:17px;background:#eff8f2;border-radius:12px}.budget p{font-size:12px;margin-top:4px}
+.bar{height:8px;border-radius:10px;background:#d5e9da;margin:15px 0 11px}.bar i{display:block;width:40%;height:100%;background:#3a9b70;border-radius:10px}
+.budget-values{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:#5a786a}.small,footer{font-size:12px;color:#718780}footer{margin-top:26px}.side-title{margin:18px 0 4px}
+@media(max-width:850px){.search-grid{grid-template-columns:1fr 1fr}.search-grid .wide{grid-column:1/-1}.layout{grid-template-columns:1fr}.primary{width:100%}}
+@media(max-width:520px){main{padding:28px 16px}.top-inner{padding:14px 16px}.top small{display:none}.search-grid{grid-template-columns:1fr}.search-grid .wide{grid-column:auto}h1{font-size:30px}}
+body{background:#c9ded3;color:#173b32}.brand small{display:block;margin-top:2px}.search-card,.panel{background:#fff;border:1px solid #83a497;box-shadow:0 8px 24px rgba(17,56,44,.14)}
+p,.hint,.small,.row small,.detail span,.empty,footer{color:#244c40}input,select{color:#173b32;background:#fff;border:1px solid #6e9582}.notice{color:#173b32;background:#d1eadc;border:1px solid #9fbeac}
+:root{color-scheme:light}
+:root{--bg:#a9bfdf;--surface:#fff;--ink:#172442;--muted:#1c2b45;--line:#415a7f;--soft:#cedbf0;--active:#bcccf3;--accent:#5140c5;--badge-bg:#d6f4e7;--badge-fg:#125d45;color-scheme:light}
+:root[data-theme="dark"]{--bg:#0b1021;--surface:#172138;--ink:#f3f6ff;--muted:#c0cce1;--line:#536480;--soft:#23304a;--active:#2d3d60;--accent:#b9adff;--badge-bg:#17463f;--badge-fg:#b0f5da;color-scheme:dark}
+@media (prefers-color-scheme:dark){:root[data-theme="system"]{--bg:#0b1021;--surface:#172138;--ink:#f3f6ff;--muted:#c0cce1;--line:#536480;--soft:#23304a;--active:#2d3d60;--accent:#b9adff;--badge-bg:#17463f;--badge-fg:#b0f5da;color-scheme:dark}}
+body{background:radial-gradient(circle at 85% 0%,rgba(120,113,255,.16),transparent 32rem),var(--bg);color:var(--ink)}.top{background:linear-gradient(110deg,#32236f,#4058b3 56%,#087d85);border-color:transparent}.top small{color:#e3eaff}.logo{background:#ffe396;color:#342665}
+.search-card,.panel{background:var(--surface);border-color:var(--line);box-shadow:0 10px 30px rgba(29,40,85,.12)}h1,h2,h3{color:var(--ink)}p,.hint,.small,.row small,.detail span,.empty,footer,.budget-values{color:var(--muted)}label{color:var(--ink)}
+input,select{color:var(--ink);background:var(--surface);border-color:var(--line)}.primary{background:#5140c5;color:#fff}.primary:hover{background:#382b9d}.notice,.budget{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+.row{background:var(--surface);color:var(--ink);border-bottom-color:var(--line)}.row:hover,.row.active{background:var(--active);border-color:var(--accent)}.badge{background:var(--badge-bg);color:var(--badge-fg)}.subtle{background:var(--soft);color:var(--ink);border-color:var(--line)}.detail,.applicant{border-color:var(--line)}
+.bar{background:var(--line)}.bar i{background:linear-gradient(90deg,#7455ec,#13ac9c)}.avatar{background:#d9d6ff;color:#3b2c9d}.eyebrow{color:var(--accent)}
+.header-actions{display:flex;align-items:center;gap:12px}.theme-control{display:flex;align-items:center;gap:8px;margin:0;color:#fff;font-size:12px}.theme-control select{width:auto;height:36px;padding:0 28px 0 10px;color:#fff;background:#302b70;border:1px solid #c4d0ff}.theme-control option{color:#fff;background:#302b70}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #f1ae44;outline-offset:2px}@media (max-width:620px){.top-inner{flex-wrap:wrap}.header-actions{flex-wrap:wrap}.demo-pill{font-size:11px}}
+</style>
+</head>
+<body>
+<div id="root">Loading React. This preview needs an internet connection.</div>
+<script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
+<script>
+const H=React.createElement, U=React.useState;
+const C=(name,...children)=>H('div',{className:name},...children);
+const line=(label,value)=>C('detail',H('span',null,label),H('strong',null,value));
+const options=items=>items.map(x=>H('option',{key:x,value:x},x));
+const field=(id,label,control)=>C(id==='q'?'wide':'',H('label',{htmlFor:id},label),control);
+const data=[{id:'A',fy:'2025',form:'471',title:'Category 1 services',status:'Funded',asked:'$240,000',committed:'$182,000'},{id:'B',fy:'2025',form:'470',title:'Internet access',status:'Posted',asked:'—',committed:'—'},{id:'C',fy:'2024',form:'471',title:'Network services',status:'Funded',asked:'$198,000',committed:'$150,000'}];
+const themeKey='erate-theme';
+const normalizeTheme=mode=>['light','dark','system'].includes(mode)?mode:'system';
+function ThemeSwitcher(){
+  const [mode,setMode]=U(()=>{try{return normalizeTheme(localStorage.getItem(themeKey));}catch{return 'system';}});
+  React.useEffect(()=>{document.documentElement.dataset.theme=mode;},[mode]);
+  React.useEffect(()=>{
+    const sync=e=>{if(e.storageArea===localStorage&&(e.key===themeKey||e.key===null))setMode(normalizeTheme(e.newValue));};
+    window.addEventListener('storage',sync);
+    return ()=>window.removeEventListener('storage',sync);
+  },[]);
+  const choose=e=>{const next=e.target.value;setMode(next);try{localStorage.setItem(themeKey,next);}catch{}};
+  return H('label',{className:'theme-control'},H('span',null,'Theme'),H('select',{'aria-label':'Color theme',value:mode,onChange:choose},H('option',{value:'system'},'Auto (system)'),H('option',{value:'light'},'Light'),H('option',{value:'dark'},'Dark')));
+}
+function visibleRows(s){
+  const query=s.q.trim().toLowerCase().replace(/\s+/g,' ');
+  return 'example unified school district ben 000000'.includes(query)?data.filter(r=>(s.year==='All years'||r.fy===s.year)&&(s.form==='All forms'||r.form===s.form)):[];
+}
+  function App(){
+	const [q,Q]=U('Example'), [year,Y]=U('All years'), [form,F]=U('All forms');
+	const [s,S]=U({q:'Example',year:'All years',form:'All forms'}), [pick,P]=U('A'), [follow,Follow]=U(false);
+	const rows=visibleRows(s);
+	const sel=rows.find(r=>r.id===pick)||rows[0];
+	const qField=field('q','Applicant name or BEN',H('input',{id:'q',value:q,onChange:e=>Q(e.target.value),placeholder:'Name or BEN'}));
+	const yField=field('year','Funding year',H('select',{id:'year',value:year,onChange:e=>Y(e.target.value)},options(['All years','2025','2024'])));
+	const fField=field('form','Form',H('select',{id:'form',value:form,onChange:e=>F(e.target.value)},options(['All forms','470','471'])));
+	const search=H('form',{className:'search-card',onSubmit:e=>{e.preventDefault();const next={q,year,form};const visible=visibleRows(next);S(next);P(previous=>visible.some(r=>r.id===previous)?previous:(visible[0]?.id??null));}},C('search-grid',qField,yField,fField,H('button',{type:'submit',className:'primary'},'Search')),H('p',{className:'hint'},'Try Example or BEN 000000'));
+	const cards=rows.map(r=>H('button',{key:r.id,type:'button',className:'row'+(sel.id===r.id?' active':''),onClick:()=>P(r.id),'aria-pressed':sel.id===r.id},H('span',null,H('strong',null,'Form '+r.form+' · '+r.title),H('small',null,'FY '+r.fy+' · DEMO-'+r.id)),H('span',{className:'row-right'},H('span',{className:'badge'},r.status),H('small',null,r.form==='471'?r.committed+' committed':'Service request'))));
+	const identity=C('applicant',C('identity',C('avatar','E'),C('',H('strong',null,'Example Unified School District'),H('p',null,'BEN 000000 · Fictional applicant'))),H('button',{type:'button',className:'subtle',onClick:()=>Follow(!follow)},follow?'Following (demo)':'Follow (demo)'));
+	const left=C('panel',rows.length?H(React.Fragment,null,identity,...cards):C('empty','No example results. Try Example or 000000.'));
+	const budget=C('budget',H('strong',null,'Category 2 budget'),H('p',null,'Example FY 2021–2025'),C('bar',H('i')),C('budget-values',H('span',null,'$180,000 committed'),H('span',null,'$270,000 remaining')),H('p',null,'$450,000 example budget'));
+	const right=C('panel',sel?H(React.Fragment,null,H('h3',null,'Selected application'),H('h2',{className:'side-title'},'Form '+sel.form),H('p',{className:'small'},sel.title),line('Example ID','DEMO-'+sel.id),line('Funding year',sel.fy),line('Status',sel.status),line('Requested',sel.asked),line('Committed',sel.committed),budget):C('empty','Select an example result'));
+const top=H('header',{className:'top'},C('top-inner',C('brand',C('logo','E'),C('',H('b',null,'E-rate Lookup'),H('small',null,'Applicant intelligence'))),C('header-actions',H('span',{className:'demo-pill'},'Prototype · Example data'),H(ThemeSwitcher))));
+const intro=C('intro',C('eyebrow','Form 470 + 471'),H('h1',null,'Search E-rate applications'),H('p',null,'Find an applicant, then explore requests and funding in one place.'));
+const heading=C('section-head',C('',H('h2',null,'Applications'),H('p',null,'Select an example to see details')),H('span',{className:'badge'},rows.length+' result'+(rows.length===1?'':'s')));
+return H(React.Fragment,null,top,H('main',null,intro,search,C('notice','Fictional data · Not connected to USAC'),heading,C('layout',left,right),H('footer',null,'React prototype · Example data only')));
+}
+ReactDOM.createRoot(document.getElementById('root')).render(H(App));
+</script>
+</body>
+</html>
