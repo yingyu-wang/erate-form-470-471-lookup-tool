@@ -68,13 +68,13 @@ dotnet build ERateLookup.sln -c Release
 dotnet test tests/ERateLookup.Tests/ERateLookup.Tests.csproj -c Release --filter Category!=Live
 ```
 
-On Windows, run `Publish-Windows.bat` to create the smaller runtime-dependent EXE at:
+On Windows, run `Publish-Windows.bat` to create the self-contained x64 EXE (includes the .NET runtime) at:
 
-`publish\win-x64-framework\ERateLookup.exe`
+`publish\win-x64-self-contained\ERateLookup.exe`
 
 The Windows executable assembly name is `ERateLookup.exe`. Existing installs keep their data under `%LOCALAPPDATA%\ERate470LookupDotNet`.
 
-Create a GitHub Release for a version tag and attach the compiled EXE or a ZIP containing the EXE and end-user instructions. The end-user .NET 10 Desktop Runtime prerequisite remains documented in README.md.
+Create a GitHub Release for a version tag and attach the compiled EXE or a ZIP containing the EXE and end-user instructions. The locally published x64 EXE includes the .NET runtime; existing GitHub workflow artifacts and Windows ARM64 remain framework-dependent. Their runtime prerequisite remains documented in README.md.
 
 ## Where the data belongs
 

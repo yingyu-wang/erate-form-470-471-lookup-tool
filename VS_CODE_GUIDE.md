@@ -1,7 +1,7 @@
 # VS Code and GitHub walkthrough
 
 ## Development setup
-Install [VS Code](https://code.visualstudio.com/), [Git for Windows](https://git-scm.com/downloads/win), and the Windows x64 [.NET 10 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). End users only need the .NET 10 Desktop Runtime x64; developers need the SDK. Install the official OpenAI Codex extension if you want Codex to edit and run the project, and sign in. Microsoft C# tooling is also useful for editing.
+Install [VS Code](https://code.visualstudio.com/), [Git for Windows](https://git-scm.com/downloads/win), and the Windows x64 [.NET 10 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). Framework-dependent x64 downloads need the .NET 10 Desktop Runtime x64; the locally published self-contained EXE needs neither the SDK nor a separately installed runtime. Developers need the SDK. Install the official OpenAI Codex extension if you want Codex to edit and run the project, and sign in. Microsoft C# tooling is also useful for editing.
 
 Extract this package. In VS Code, use File > Open Folder and choose the directory containing ERateLookup.sln, Core, Desktop, and tests. Open Terminal > New Terminal. Run:
 
@@ -54,7 +54,7 @@ git push
 ```
 
 ## Local publishing alternative
-Run .\Publish-Windows.bat from PowerShell. It writes publish/win-x64-framework/ERateLookup.exe. Package it with the README and upload it as a GitHub Release asset if you prefer a manual release. The app remains runtime-dependent and does not include a .NET runtime.
+Run .\Publish-Windows.bat from PowerShell. It writes publish/win-x64-self-contained/ERateLookup.exe. Package it with the README and upload it as a GitHub Release asset if you prefer a manual release. This locally published x64 EXE includes the .NET runtime. Existing GitHub workflow artifacts remain framework-dependent.
 
 ## Using Codex
 Open the Codex sidebar in this project. Ask it to inspect the solution, implement your change, run `dotnet test`, build the Desktop project and review failures. For GitHub operations, explicitly tell it to commit/push or tag a tested commit. Codex needs GitHub authentication on your PC independently of your ChatGPT sign-in. It cannot report hosted workflow success until the actual run has completed.
